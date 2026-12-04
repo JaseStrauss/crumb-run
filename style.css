@@ -40,6 +40,28 @@ h1 {
   display: none;
 }
 
+/* Lives: one mouse icon per life. Lost slots keep their space so the HUD
+   doesn't shift; "poof" plays once when a life is lost. */
+#lives {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.life {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated; /* keep the sprite pixels crisp */
+}
+
+.life.lost {
+  opacity: 0;
+}
+
+.life.lost.poof {
+  animation: poof 350ms ease-out;
+}
+
 #power {
   color: #7f8cff;
   font-weight: bold;
@@ -294,6 +316,13 @@ h1 {
 
 @keyframes blink {
   50% { opacity: 0.3; }
+}
+
+/* Lost life icon: pops bright, then shrinks away */
+@keyframes poof {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  35% { opacity: 1; transform: scale(1.5); filter: brightness(2.5); }
+  100% { opacity: 0; transform: scale(0.2); filter: brightness(1); }
 }
 
 /* Gentle fade for the start screen's "Press any key to start" */
