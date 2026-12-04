@@ -51,11 +51,23 @@ function FakeAudioContext() {
       connect() {}, start() {}, stop() {},
     }),
     createGain: () => ({
-      gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      gain: { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} },
       connect() {},
     }),
   };
 }
+
+// Fake timers: nothing fires on its own; runTimers() fires them by hand.
+const timers = new Map();
+let nextTimerId = 1;
+const addTimer = (fn) => (timers.set(nextTimerId, fn), nextTimerId++);
+const addTimeout = (fn) => {
+  const id = nextTimerId++;
+  timers.set(id, () => { timers.delete(id); fn(); }); // one-shot, like the real one
+  return id;
+};
+const removeTimer = (id) => timers.delete(id);
+function runTimers() { for (const fn of [...timers.values()]) fn(); }
 
 const sandbox = {
   console,
@@ -65,6 +77,19 @@ const sandbox = {
     getElementById: fakeElement,
   },
   requestAnimationFrame: () => {},
+  // Fake localStorage, starting with a saved best score of 50.
+  localStorage: (() => {
+    const store = new Map([["crumbRunBest", "50"]]);
+    return {
+      store,
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+    };
+  })(),
+  setTimeout: addTimeout,
+  setInterval: addTimer,
+  clearTimeout: removeTimer,
+  clearInterval: removeTimer,
 };
 sandbox.window = {
   addEventListener: (name, fn) => { if (name === "keydown") keyHandler = fn; },
@@ -96,6 +121,18 @@ const overlayShown = () => !elements.overlay.classes.has("hidden");
 check(game("CHEATS_ON") === false, "CHEATS_ON is false (share build)");
 
 check(game("gamePhase") === "ready" && overlayShown(), "boots to start screen");
+check(elements.best.textContent === 50, "best score loaded from storage into HUD");
+check(game("cats[0].catKind") === "catA" && game("cats[1].catKind") === "catB" &&
+  game("['catA1','catA2','catB1','catB2'].every((n) => SPRITE_IMAGES[n])"),
+  "two cat looks, each with 2 walk frames");
+press("p");
+check(game("gamePhase") === "ready", "P on start screen does nothing");
+check(tones.length === 0 && timers.size === 0, "start screen is silent (no music before a key)");
+press("m");
+check(game("gamePhase") === "ready" && game("audioMuted") === true && elements.muted.textContent !== "",
+  "M on start screen mutes (and does not start the game)");
+press("M");
+check(game("audioMuted") === false && elements.muted.textContent === "", "M again unmutes");
 const catBefore = game("cats[0].x + ',' + cats[0].y");
 ticks(60);
 check(game("cats[0].x + ',' + cats[0].y") === catBefore, "nothing moves on start screen");
@@ -105,10 +142,38 @@ check(game("gamePhase") === "ready", "Shift alone does not start");
 press("ArrowLeft");
 check(game("gamePhase") === "playing" && !overlayShown() && game("mouse.nextDir") === null,
   "first key starts the game but does not steer");
+check(tones.length > 0 && game("musicBus") !== null && timers.size === 1,
+  "start key plays jingle and schedules the music loop");
+runTimers();
+check(timers.size === 1, "music loop running (one repeating timer, no doubles)");
 
 press("ArrowLeft");
+let tonesBefore = tones.length;
 ticks(20);
-check(game("score") === 10 && tones.length > 0, "crumb gives +10 and beeps");
+check(game("score") === 10 && tones.length > tonesBefore, "crumb gives +10 and beeps");
+check(game("floatTexts.some((ft) => ft.text === '+10')"), "crumb shows a +10 popup");
+
+// Pause
+press("p");
+const frozen = game("[mouse.x, mouse.y, crumbsLeft, cats[0].x, cats[0].y].join()");
+const nextDirBefore = game("mouse.nextDir");
+check(game("gamePhase") === "paused" && overlayShown() && elements["overlay-title"].textContent === "Paused"
+  && timers.size === 0, "P pauses: overlay shown, music stopped");
+ticks(30);
+press("ArrowUp");
+check(game("[mouse.x, mouse.y, crumbsLeft, cats[0].x, cats[0].y].join()") === frozen
+  && game("mouse.nextDir") === nextDirBefore, "paused: nothing moves, arrows ignored");
+press("m");
+check(game("gamePhase") === "paused" && game("audioMuted") === true, "M still mutes while paused");
+press("m");
+press("p");
+check(game("gamePhase") === "playing" && !overlayShown() && timers.size === 1, "P resumes, music restarts");
+
+press("m");
+tonesBefore = tones.length;
+game("soundCrumb(); soundHurt(); playMusicBar();");
+check(tones.length === tonesBefore, "muted: sound effects and music make no sound");
+press("m");
 
 game("put(cats[0], mouse.col, mouse.row); cats[0].leavingPen = false;");
 ticks(1);
@@ -123,6 +188,8 @@ const scoreBefore = game("score");
 ticks(1);
 check(game("score") === scoreBefore + 200 && game("cats[1].penTicks") > 0 && game("lives") === 2,
   "scared cat: +200, sent to pen, no life lost");
+check(game("floatTexts.some((ft) => ft.text === '+200')"), "scared cat shows a +200 popup");
+check(elements.power.textContent === "Power: 6s", "power countdown shows while scared");
 
 game("cats.forEach((c) => (c.scared = false)); scaredTicks = 0;");
 game("invincibleTicks = 0; put(cats[0], mouse.col, mouse.row); cats[0].penTicks = 0;");
@@ -131,12 +198,19 @@ game("invincibleTicks = 0; put(cats[0], mouse.col, mouse.row);");
 ticks(1);
 check(game("gamePhase") === "lost" && elements["overlay-title"].textContent === "Game over",
   "0 lives shows Game over");
+check(timers.size === 0 && game("musicBus") === null, "game over stops the music loop");
+check(elements.power.textContent === "", "power countdown hidden on end screen");
+check(game("bestScore") === 210 && sandbox.localStorage.store.get("crumbRunBest") === "210"
+  && elements["overlay-text"].textContent.includes("New best"), "new record saved (210) and announced");
 
 press("ArrowUp");
 check(game("mouse.nextDir") !== "up", "arrows ignored on end screen");
 press("Enter");
 check(game("gamePhase") === "ready" && game("lives") === 3 && game("score") === 0 && game("crumbsLeft") === 105,
   "play again resets everything and shows start screen");
+check(timers.size === 0, "no music on the start screen after play again");
+check(elements.best.textContent === 210 && game("floatTexts.length") === 0,
+  "play again keeps the best score and clears popups");
 
 // Win/collision order: last crumb + cat touch on the same tick, last life.
 press("x");
@@ -161,6 +235,27 @@ game(`
 ticks(1);
 check(game("gamePhase") === "won" && elements["overlay-title"].textContent === "You win!",
   "eating the last crumb safely = win");
+check(timers.size === 0 && game("musicBus") === null, "win stops the music loop");
+check(game("bestScore") === 210 && !elements["overlay-text"].textContent.includes("New best"),
+  "lower score does not replace the best");
+
+// Popups: capped at 20, and they disappear after their time is up.
+check(game(`
+  floatTexts = [];
+  for (let i = 0; i < 30; i++) addFloatText(0, 0, "x", "#fff");
+  const capped = floatTexts.length === FLOAT_TEXT_MAX;
+  for (let i = 0; i < FLOAT_TEXT_TICKS; i++) updateFloatTexts();
+  capped && floatTexts.length === 0;
+`), "popups capped at 20 and expire");
+
+// No storage (some browsers block it on file://): HUD shows "-", no crash.
+check(game(`
+  const realStorage = localStorage;
+  localStorage = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+  loadBestScore(); updateHud();
+  localStorage = realStorage;
+  bestScoreSaved === false;
+`) && elements.best.textContent === "-", "storage blocked: best shows '-' and nothing crashes");
 
 // chooseCatDir guard: a cat walled in on all sides must not crash.
 press("r");
