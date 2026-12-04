@@ -461,7 +461,7 @@ function setPhase(phase) {
   overlayEl.classList.remove("hidden");
 
   if (phase === "ready") {
-    overlayTitleEl.textContent = "Crumb Run";
+    overlayTitleEl.textContent = "Ready?"; // page title above already says "Crumb Run"
     overlayTextEl.textContent =
       "Eat every crumb. Dodge the cats!\n" +
       "Big cheese makes cats scared - catch them for 200.\n" +
