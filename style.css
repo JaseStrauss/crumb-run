@@ -166,7 +166,10 @@ h1 {
   animation: slow-blink 2s ease-in-out infinite;
 }
 
-#play-again {
+/* Play again + New map: side by side, wrapping onto two lines if narrow */
+#play-again,
+#new-map {
+  margin: 4px;
   font-family: inherit;
   font-size: 20px;
   font-weight: bold;
@@ -177,11 +180,13 @@ h1 {
   cursor: pointer;
 }
 
-#play-again:hover {
+#play-again:hover,
+#new-map:hover {
   background: #ff9f43;
 }
 
-#play-again.hidden {
+#play-again.hidden,
+#new-map.hidden {
   display: none;
 }
 
@@ -212,7 +217,8 @@ h1 {
     margin-top: 8px;
   }
 
-  #play-again {
+  #play-again,
+  #new-map {
     font-size: 16px;
     padding: 8px 16px;
   }
