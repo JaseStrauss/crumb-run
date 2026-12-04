@@ -302,6 +302,9 @@ function chooseCatDir(cat) {
   if (options.length > 1 && cat.dir) {
     options = options.filter((d) => d !== OPPOSITE[cat.dir]);
   }
+  // No way out at all (only possible with a broken maze edit): stand still.
+  // updateCat stops on null, so DIRS[undefined] is never used.
+  if (options.length === 0) return null;
   if (options.length === 1) return options[0];
 
   // Sometimes just wander.
@@ -751,13 +754,14 @@ function update() {
   if (gamePhase !== "playing") return; // frozen on start / win / game over
   updateTimers();
   updateMouse(); // mouse first, so cats aim at where it is now
-  if (crumbsLeft === 0) {
+  updateCats();
+  checkCollisions(); // may end the game ("lost") before the win check
+  // Win check last: a cat touching you on the same tick as your last
+  // crumb still counts. Losing your LAST life that tick = game over.
+  if (gamePhase === "playing" && crumbsLeft === 0) {
     soundWin();
     setPhase("won");
-    return;
   }
-  updateCats();
-  checkCollisions();
 }
 
 let lastTime = null;

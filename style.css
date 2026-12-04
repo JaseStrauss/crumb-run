@@ -8,18 +8,12 @@ body {
   align-items: center;
 }
 
-h1 {
-  margin: 16px 0 8px;
-  color: #ffd93d;
-  letter-spacing: 2px;
-}
-
 #hud {
   width: 720px;
   display: flex;
   justify-content: space-between;
   font-size: 20px;
-  margin-bottom: 8px;
+  margin: 16px 0 8px;
 }
 
 /* Canvas is 360x360 inside, shown 2x bigger. "pixelated" keeps pixel art sharp. */
