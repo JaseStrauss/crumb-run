@@ -77,3 +77,7 @@ A short jingle plays when you start; a quiet bass loop runs during play (all syn
 Browsers require a key press before audio, so the title screen is silent until you start.
 
 **M** toggles all music and sound effects anytime, even while paused.
+
+## Hacking (jam friends)
+
+Plain HTML/CSS/JS, no build step. **Art:** `sprites.js` (12×12 letter grids + `PALETTE`). **Maps:** `LEVELS` at the top of `game.js` — each entry has a `name` (code/tests only), 15×15 `map`, and `penDoor` / `penExit` for the cat box. Tiles: `#` wall, `.` crumb, `*` gold, `O` big cheese, `S` mouse, `1`/`2` cats, `a`/`b` hole pair. Keep **100** crumbs (95 `.` + 5 `*`), **4** cheese, one hole pair, both cats able to leave the pen. **Checks:** `node tests/run-scenarios.mjs` (Node 18+).
