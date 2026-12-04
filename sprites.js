@@ -18,6 +18,7 @@ const PALETTE = {
   b: "#7f8cff", // wall highlight
   S: "#3a6cff", // scared cat blue
   s: "#d6e4ff", // scared cat light
+  o: "#c4561a", // dark orange (tabby stripes)
 };
 
 const SPRITES = {
@@ -51,31 +52,62 @@ const SPRITES = {
     "............",
   ],
 
-  cat1: [
+  // Cat A: ginger tabby - tall pointy ears, dark stripes. (2 walk frames)
+  catA1: [
     "............",
     ".K........K.",
     ".KOK....KOK.",
     ".KOOKKKKOOK.",
-    ".KOOOOOOOOK.",
+    ".KOoOoOoOOK.",
     ".KOWKOOWKOK.",
     ".KOOOPPOOOK.",
     "..KOOOOOOK..",
-    ".KOOOOOOOOK.",
-    ".KOOOOOOOOK.",
+    ".KOoOOOOoOK.",
+    ".KOOoOOoOOK.",
     ".KOKKOOKKOK.",
     "..K..KK..K..",
   ],
-  cat2: [
+  catA2: [
     "............",
     ".K........K.",
     ".KOK....KOK.",
     ".KOOKKKKOOK.",
-    ".KOOOOOOOOK.",
+    ".KOoOoOoOOK.",
     ".KOWKOOWKOK.",
     ".KOOOPPOOOK.",
     "..KOOOOOOK..",
+    ".KOoOOOOoOK.",
+    ".KOOoOOoOOK.",
+    "..KOKKKKOK..",
+    "..K......K..",
+  ],
+
+  // Cat B: round pink ears, white muzzle, grey belly. (2 walk frames)
+  catB1: [
+    "............",
+    "............",
+    ".KK......KK.",
+    ".KPOKKKKOPK.",
     ".KOOOOOOOOK.",
+    ".KOWKOOWKOK.",
+    ".KOOWPPWOOK.",
+    "..KOWWWWOK..",
+    ".KOOGGGGOOK.",
+    ".KOOGGGGOOK.",
+    ".KOKKOOKKOK.",
+    "..K..KK..K..",
+  ],
+  catB2: [
+    "............",
+    "............",
+    ".KK......KK.",
+    ".KPOKKKKOPK.",
     ".KOOOOOOOOK.",
+    ".KOWKOOWKOK.",
+    ".KOOWPPWOOK.",
+    "..KOWWWWOK..",
+    ".KOOGGGGOOK.",
+    ".KOOGGGGOOK.",
     "..KOKKKKOK..",
     "..K......K..",
   ],
