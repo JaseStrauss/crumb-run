@@ -18,12 +18,18 @@ h1 {
   width: 720px;
   display: flex;
   justify-content: space-between;
-  font-size: 20px;
+  gap: 12px; /* keeps items apart when all six are showing */
+  font-size: 18px;
   margin-bottom: 8px;
 }
 
 #power {
   color: #7f8cff;
+  font-weight: bold;
+}
+
+#rush {
+  color: #ff9f43;
   font-weight: bold;
 }
 

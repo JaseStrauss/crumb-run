@@ -59,6 +59,14 @@ const BEST_SCORE_KEY = "crumbRunBest";
 const HOLE_PARTNER = { a: "b", b: "a", c: "d", d: "c", e: "f", f: "e" };
 const HOLE_GRACE_TICKS = 24; // ~0.4 s after a jump: no second jump
 const HOLE_INVINCIBLE_TICKS = 24; // ~0.4 s: cats can't hurt you right after a jump
+
+// Cheese Rush (combo): the "combo window" is how long you have after one
+// crumb to eat the next. Make it in time and the multiplier goes up.
+// 1 second = 4 tiles of mouse travel (4 tiles/sec). A crumb row chains
+// easily, but a run of 4+ empty tiles (backtracking, dodging a cat) breaks
+// it. 2 s (8 tiles) was too forgiving: x5 nearly all game.
+const COMBO_WINDOW_TICKS = 1 * TICKS_PER_SEC;
+const COMBO_MAX = 5; // x5 at most
 const BLINK_TICKS = 6; // mouse blink speed when invincible
 const FLASH_TICKS = 9; // scared cat flash (~150 ms)
 
@@ -106,6 +114,8 @@ let scaredTicks = 0; // >0: big cheese power is active
 let floatTexts = []; // [{ x, y, text, ticks, color }]
 let holes = {}; // hole letter -> { col, row }, e.g. holes.a = { col: 1, row: 7 }
 let holeGraceTicks = 0; // >0: just used a hole, can't use another yet
+let comboMultiplier = 1; // crumb points are multiplied by this
+let comboTicks = 0; // >0: combo window still open
 let bestScore = 0;
 let bestScoreSaved = true; // false if the browser won't let us save
 let newBestThisGame = false;
@@ -194,17 +204,33 @@ function canMove(col, row, dirName) {
 function eatAt(col, row) {
   if (grid[row][col] === ".") {
     grid[row][col] = " ";
-    score += CRUMB_POINTS;
     crumbsLeft--;
-    updateHud();
-    soundCrumb();
-    addFloatText(centerX(col), centerY(row), "+" + CRUMB_POINTS, "#ffd93d");
+    scoreCrumb(col, row);
   } else if (grid[row][col] === "O") {
     grid[row][col] = " ";
     startScared();
     soundBigCheese();
     addFloatText(centerX(col), centerY(row), "POWER!", "#7f8cff");
   }
+}
+
+// Points for one crumb, with Cheese Rush: still inside the combo window
+// from the last crumb -> multiplier +1 (up to COMBO_MAX), else back to x1.
+// Every crumb reopens the window.
+function scoreCrumb(col, row) {
+  comboMultiplier = comboTicks > 0 ? Math.min(comboMultiplier + 1, COMBO_MAX) : 1;
+  comboTicks = COMBO_WINDOW_TICKS;
+  const points = CRUMB_POINTS * comboMultiplier;
+  score += points;
+  updateHud();
+  soundCrumb();
+  const label = comboMultiplier > 1 ? "+" + points + " x" + comboMultiplier : "+" + points;
+  addFloatText(centerX(col), centerY(row), label, "#ffd93d");
+}
+
+function resetCombo() {
+  comboMultiplier = 1;
+  comboTicks = 0;
 }
 
 // Big cheese: scare every cat that is out and about. Eating another
@@ -487,6 +513,13 @@ function updateCats() {
 function updateTimers() {
   if (invincibleTicks > 0) invincibleTicks--;
   if (holeGraceTicks > 0) holeGraceTicks--;
+  if (comboTicks > 0) {
+    comboTicks--;
+    if (comboTicks === 0) {
+      comboMultiplier = 1; // too slow: the rush is over
+      updateHud();
+    }
+  }
   if (scaredTicks > 0) {
     scaredTicks--;
     if (scaredTicks === 0) cats.forEach((cat) => (cat.scared = false));
@@ -521,6 +554,7 @@ function checkCollisions() {
 
 function loseLife() {
   lives--;
+  resetCombo(); // getting caught ends the rush
   updateHud();
   if (lives <= 0) {
     setPhase("lost"); // stops the music first
@@ -545,6 +579,7 @@ function restartGame() {
   scaredTicks = 0;
   floatTexts = [];
   holeGraceTicks = 0;
+  resetCombo();
   newBestThisGame = false;
   loadBestScore(); // keeps the best; just re-reads it
   resetMouse();
@@ -590,6 +625,7 @@ function setPhase(phase) {
       "Eat every crumb. Dodge the cats!\n" +
       "Big cheese makes cats scared - catch them for 200.\n" +
       "Dark holes warp you to the paired hole.\n" +
+      "Chain crumbs fast for a score multiplier.\n" +
       "Move: arrow keys or WASD\n" +
       "Pause: P   Mute: M";
     overlayHintEl.textContent = "Press any key to start";
@@ -758,7 +794,9 @@ function soundStartJingle() {
 let crumbPitchHigh = false;
 function soundCrumb() {
   crumbPitchHigh = !crumbPitchHigh; // alternate two notes: "tik-tok"
-  playTone(crumbPitchHigh ? 880 : 660, 45, "square", 0, 0.035);
+  // During a rush each step up the multiplier raises the pitch a little.
+  const rushLift = 1 + (comboMultiplier - 1) * 0.08;
+  playTone((crumbPitchHigh ? 880 : 660) * rushLift, 45, "square", 0, 0.035);
 }
 function soundBigCheese() {
   playTune(
@@ -915,7 +953,9 @@ window.addEventListener("keydown", (event) => {
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
         if (grid[row][col] === ".") {
-          grid[row][col] = " "; // not eatAt(): 105 beeps at once would be LOUD
+          // not eatAt(): 100+ beeps at once would be LOUD. Flat 10 each:
+          // the cheat does not simulate Cheese Rush.
+          grid[row][col] = " ";
           score += CRUMB_POINTS;
           crumbsLeft--;
         }
@@ -938,13 +978,17 @@ const livesEl = document.getElementById("lives");
 const mutedEl = document.getElementById("muted");
 const bestEl = document.getElementById("best");
 const powerEl = document.getElementById("power");
+const rushEl = document.getElementById("rush");
 function updateHud() {
   scoreEl.textContent = score;
   livesEl.textContent = lives;
   bestEl.textContent = bestScoreSaved ? bestScore : "-";
   // Power countdown: only while the big cheese power is on (and not on end screens).
-  const showPower = scaredTicks > 0 && (gamePhase === "playing" || gamePhase === "paused");
+  const inGame = gamePhase === "playing" || gamePhase === "paused";
+  const showPower = scaredTicks > 0 && inGame;
   powerEl.textContent = showPower ? "Power: " + Math.ceil(scaredTicks / TICKS_PER_SEC) + "s" : "";
+  // Cheese Rush: only shown at x2 or more.
+  rushEl.textContent = inGame && comboMultiplier > 1 ? "Rush: x" + comboMultiplier : "";
 }
 
 // ---------------------------------------------------------------------
