@@ -1,0 +1,297 @@
+body {
+  margin: 0;
+  background: #12121f;
+  color: #f4f4ff;
+  font-family: "Courier New", monospace;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 8px 16px; /* keeps text off the screen edges on phones */
+}
+
+h1 {
+  margin: 28px 0 28px; /* breathing room above the title and above the score bar */
+  color: #ffd93d;
+  letter-spacing: 2px;
+}
+
+/* HUD and game share one width: 720px canvas + 3px border each side,
+   or the whole screen width if that's smaller (phones, half-width windows). */
+#hud,
+#stage {
+  width: min(726px, 100%);
+  box-sizing: border-box;
+}
+
+#hud {
+  display: flex;
+  flex-wrap: wrap; /* items move to a second line instead of overflowing */
+  justify-content: space-between;
+  column-gap: 12px;
+  row-gap: 4px;
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+/* Power / Rush / Muted are empty most of the time: take no space then. */
+#power:empty,
+#rush:empty,
+#muted:empty {
+  display: none;
+}
+
+#power {
+  color: #7f8cff;
+  font-weight: bold;
+}
+
+#rush {
+  color: #ff9f43;
+  font-weight: bold;
+}
+
+/* Canvas is 360x360 inside, shown 2x bigger (720px) on wide screens and
+   shrunk to fit on narrow ones. "pixelated" keeps pixel art sharp. */
+#game {
+  width: 100%; /* fills #stage */
+  height: auto;
+  aspect-ratio: 1 / 1; /* always square */
+  box-sizing: border-box; /* border included, so 726px wide = 720px of game */
+  background: #0b0b16;
+  image-rendering: pixelated;
+  border: 3px solid #4b5bd6;
+  display: block;
+}
+
+/* ---- Start / win / game-over screens ---- */
+#stage {
+  position: relative; /* lets the overlay sit exactly on top of the canvas */
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11, 11, 22, 0.72); /* dims the maze behind */
+}
+
+#overlay.hidden {
+  display: none;
+}
+
+#panel {
+  background: #1b1b2f;
+  border: 3px solid #ffd93d;
+  padding: 28px 40px;
+  text-align: center;
+  max-width: 460px;
+  max-height: calc(100% - 16px); /* never taller than the game; scroll if it must */
+  overflow-y: auto;
+}
+
+#overlay-title {
+  margin: 0 0 12px;
+  font-size: 40px;
+  color: #ffd93d;
+  letter-spacing: 2px;
+}
+
+#overlay-text {
+  margin: 0 0 18px;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-line; /* "\n" in the text becomes a new line */
+}
+
+#overlay-hint {
+  margin: 14px 0 0;
+  font-size: 16px;
+  color: #c3c3d5;
+  animation: blink 1s steps(1) infinite;
+}
+
+/* Anything in the panel game.js hides for the current screen */
+#panel .hidden {
+  display: none;
+}
+
+/* ---- Start screen ("TONIGHT'S HEIST") ---- */
+.intro-tagline {
+  margin: -4px 0 20px;
+  font-size: 14px;
+  font-style: italic;
+  color: #a9a9bf;
+}
+
+.intro-section {
+  text-align: left;
+  margin-bottom: 16px;
+}
+
+.intro-section h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #ffd93d;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.intro-section p {
+  margin: 0 0 4px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: #c3c3d5;
+}
+
+.intro-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.intro-tip img {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  image-rendering: pixelated; /* keep the sprite pixels crisp */
+}
+
+.intro-start {
+  margin: 22px 0 0;
+  font-size: 16px;
+  font-weight: bold;
+  color: #f4f4ff;
+  animation: slow-blink 2s ease-in-out infinite;
+}
+
+#play-again {
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: bold;
+  padding: 10px 24px;
+  background: #ffd93d;
+  color: #1b1b2f;
+  border: none;
+  cursor: pointer;
+}
+
+#play-again:hover {
+  background: #ff9f43;
+}
+
+#play-again.hidden {
+  display: none;
+}
+
+/* ---- Narrow screens (phones, half-width windows) ---- */
+@media (max-width: 640px) {
+  #hud {
+    font-size: 15px;
+    justify-content: center; /* wrapped lines look tidy centered */
+  }
+
+  #panel {
+    max-width: calc(100% - 24px);
+    padding: 14px 16px;
+    box-sizing: border-box;
+  }
+
+  #overlay-title {
+    font-size: 28px;
+  }
+
+  #overlay-text {
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+
+  #overlay-hint {
+    font-size: 13px;
+    margin-top: 8px;
+  }
+
+  #play-again {
+    font-size: 16px;
+    padding: 8px 16px;
+  }
+
+  /* Start screen: smaller and tighter so it fits the small square game */
+  .intro-tagline {
+    font-size: 11px;
+    margin-bottom: 10px;
+  }
+
+  .intro-section {
+    margin-bottom: 9px;
+  }
+
+  .intro-section h3 {
+    font-size: 11px;
+    margin-bottom: 3px;
+  }
+
+  .intro-section p {
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+
+  .intro-tip {
+    gap: 6px;
+  }
+
+  .intro-tip img {
+    width: 16px;
+    height: 16px;
+  }
+
+  .intro-start {
+    font-size: 13px;
+    margin-top: 10px;
+  }
+}
+
+/* ---- Very small phones (320-360px): start screen must still fit, no scroll ---- */
+@media (max-width: 360px) {
+  #panel {
+    padding: 10px 12px;
+  }
+
+  #overlay-title {
+    font-size: 22px;
+  }
+
+  .intro-tagline {
+    font-size: 10px;
+    margin-bottom: 6px;
+  }
+
+  .intro-section {
+    margin-bottom: 6px;
+  }
+
+  .intro-section h3 {
+    font-size: 10px;
+  }
+
+  .intro-section p {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  .intro-start {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+}
+
+@keyframes blink {
+  50% { opacity: 0.3; }
+}
+
+/* Gentle fade for the start screen's "Press any key to start" */
+@keyframes slow-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}

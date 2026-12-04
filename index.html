@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Crumb Run</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Crumb Run</h1>
+
+  <!-- HUD = "heads-up display": the score/lives bar above the game -->
+  <div id="hud">
+    <span>Score: <span id="score">0</span></span>
+    <span>Best: <span id="best">0</span></span>
+    <span id="power"></span>
+    <span id="rush"></span>
+    <span id="muted"></span>
+    <span>Lives: <span id="lives">3</span></span>
+  </div>
+
+  <div id="stage">
+    <!-- The game is drawn here. 360x360 = 15 tiles x 24 px -->
+    <canvas id="game" width="360" height="360"></canvas>
+
+    <!-- Start / win / game-over panel, sits on top of the canvas.
+         game.js fills in the text and shows/hides it. -->
+    <div id="overlay">
+      <div id="panel">
+        <h2 id="overlay-title"></h2>
+
+        <!-- Start screen only. game.js shows/hides it and fills the icons. -->
+        <div id="intro" class="hidden">
+          <p class="intro-tagline">Raid the pantry. Dodge the cats.</p>
+
+          <section class="intro-section">
+            <h3>Goal</h3>
+            <p>Clear every crumb and gold bite.</p>
+          </section>
+
+          <section class="intro-section">
+            <h3>Controls</h3>
+            <p>Move: Arrows or WASD</p>
+            <p>Pause: P · Mute: M</p>
+          </section>
+
+          <section class="intro-section">
+            <h3>Tips</h3>
+            <p class="intro-tip"><img id="icon-crumb" alt="">Chain crumbs within 1 s for x2-x5</p>
+            <p class="intro-tip"><img id="icon-hole" alt="">Mouse holes: cats can't follow</p>
+            <p class="intro-tip"><img id="icon-cheese" alt="">Stinky cheese flips the chase</p>
+          </section>
+
+          <p class="intro-start">Press any key to start</p>
+        </div>
+
+        <p id="overlay-text"></p>
+        <button id="play-again" type="button">Play again</button>
+        <p id="overlay-hint"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order matters: sprites first, then the game that uses them -->
+  <script src="sprites.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
