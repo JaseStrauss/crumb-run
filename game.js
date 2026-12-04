@@ -67,6 +67,10 @@ const HOLE_INVINCIBLE_TICKS = 24; // ~0.4 s: cats can't hurt you right after a j
 // it. 2 s (8 tiles) was too forgiving: x5 nearly all game.
 const COMBO_WINDOW_TICKS = 1 * TICKS_PER_SEC;
 const COMBO_MAX = 5; // x5 at most
+
+// Hit flash: the game turns briefly red when a cat catches you.
+const HURT_FLASH_TICKS = 15; // 0.25 s
+const GAME_OVER_FLASH_TICKS = Math.round(HURT_FLASH_TICKS * 1.5); // a bit longer
 const BLINK_TICKS = 6; // mouse blink speed when invincible
 const FLASH_TICKS = 9; // scared cat flash (~150 ms)
 
@@ -116,6 +120,9 @@ let holes = {}; // hole letter -> { col, row }, e.g. holes.a = { col: 1, row: 7 
 let holeGraceTicks = 0; // >0: just used a hole, can't use another yet
 let comboMultiplier = 1; // crumb points are multiplied by this
 let comboTicks = 0; // >0: combo window still open
+let maxComboThisRun = 1; // highest Rush reached this game (shown on the end screen)
+let hurtFlashTicks = 0; // >0: red flash on screen
+let hurtFlashLength = HURT_FLASH_TICKS; // full length of the current flash (for fading)
 let bestScore = 0;
 let bestScoreSaved = true; // false if the browser won't let us save
 let newBestThisGame = false;
@@ -220,6 +227,7 @@ function eatAt(col, row) {
 function scoreCrumb(col, row) {
   comboMultiplier = comboTicks > 0 ? Math.min(comboMultiplier + 1, COMBO_MAX) : 1;
   comboTicks = COMBO_WINDOW_TICKS;
+  maxComboThisRun = Math.max(maxComboThisRun, comboMultiplier); // remember the peak
   const points = CRUMB_POINTS * comboMultiplier;
   score += points;
   updateHud();
@@ -557,10 +565,12 @@ function loseLife() {
   resetCombo(); // getting caught ends the rush
   updateHud();
   if (lives <= 0) {
+    startHurtFlash(GAME_OVER_FLASH_TICKS);
     setPhase("lost"); // stops the music first
     soundGameOver();
     return;
   }
+  startHurtFlash(HURT_FLASH_TICKS);
   soundHurt();
   // Fresh round: same maze (eaten crumbs stay eaten), everyone back home.
   resetMouse();
@@ -568,6 +578,11 @@ function loseLife() {
   scaredTicks = 0;
   invincibleTicks = INVINCIBLE_TICKS;
   updateHud(); // hides the power countdown
+}
+
+function startHurtFlash(ticks) {
+  hurtFlashTicks = ticks;
+  hurtFlashLength = ticks;
 }
 
 // Full reset, then show the start screen. Used on page load and by "Play again".
@@ -580,6 +595,8 @@ function restartGame() {
   floatTexts = [];
   holeGraceTicks = 0;
   resetCombo();
+  maxComboThisRun = 1;
+  hurtFlashTicks = 0;
   newBestThisGame = false;
   loadBestScore(); // keeps the best; just re-reads it
   resetMouse();
@@ -638,7 +655,10 @@ function setPhase(phase) {
   } else {
     overlayTitleEl.textContent = phase === "won" ? "You win!" : "Game over";
     overlayTextEl.textContent =
-      "Final score: " + score + (newBestThisGame ? "\nNew best score!" : "");
+      "Final score: " +
+      score +
+      (maxComboThisRun > 1 ? "\nBest Rush: x" + maxComboThisRun : "") + // skip if never above x1
+      (newBestThisGame ? "\nNew best score!" : "");
     overlayHintEl.textContent = "or press R / Enter / Space";
     playAgainBtn.classList.remove("hidden");
   }
@@ -1067,6 +1087,14 @@ function drawFloatTexts() {
   ctx.globalAlpha = 1;
 }
 
+// Red see-through layer over the whole canvas, fading out as the flash ends.
+function drawHurtFlash() {
+  if (hurtFlashTicks <= 0) return;
+  const strength = hurtFlashTicks / hurtFlashLength; // 1 at the start, 0 at the end
+  ctx.fillStyle = "rgba(255, 60, 60, " + (0.35 * strength).toFixed(3) + ")";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
 function draw() {
   ctx.fillStyle = "#0b0b16"; // dark background
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1074,6 +1102,7 @@ function draw() {
   drawCats();
   drawMouse(); // mouse drawn last so it's on top
   drawFloatTexts(); // score popups above everything
+  drawHurtFlash();
 }
 
 // ---------------------------------------------------------------------
@@ -1084,6 +1113,9 @@ function draw() {
 // same speed on every monitor. The "accumulator" is a piggy bank of
 // time: we add real time in, and spend it in 1/60-sec chunks.
 function update() {
+  // The red hit flash fades even on the game-over screen (it's only a look,
+  // not a game rule), so it counts down before the "playing only" check.
+  if (hurtFlashTicks > 0) hurtFlashTicks--;
   if (gamePhase !== "playing") return; // frozen on start / pause / win / game over
   updateTimers();
   updateFloatTexts();

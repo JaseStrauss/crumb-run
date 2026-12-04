@@ -370,5 +370,39 @@ ticks(70);
 check(game("comboMultiplier") === 1 && game("mouse.col") === 1,
   "backtracking over 4 empty tiles (~1 s) breaks the rush");
 
+// Hit flash and peak Rush on the end screens
+game("restartGame();");
+press("x");
+game("cats.forEach((c) => (c.penTicks = 1e9));");
+check(game("hurtFlashTicks === 0 && maxComboThisRun === 1"), "new run: no flash, peak Rush x1");
+
+game("for (let c = 1; c <= 3; c++) { grid[3][c] = '.'; eatAt(c, 3); }");
+ticks(game("COMBO_WINDOW_TICKS") + 1);
+check(game("maxComboThisRun === 3 && comboMultiplier === 1"), "peak Rush remembers x3 after the rush ends");
+
+game("loseLife();");
+check(game("lives === 2 && hurtFlashTicks === HURT_FLASH_TICKS"), "caught with lives left: red flash starts");
+ticks(game("HURT_FLASH_TICKS"));
+check(game("hurtFlashTicks") === 0, "flash fades out after HURT_FLASH_TICKS");
+check(game("maxComboThisRun") === 3, "losing a life keeps the peak Rush");
+
+game("startScared(); const sc = cats[1]; sc.penTicks = 0; sc.leavingPen = false; sc.scared = true; put(sc, mouse.col, mouse.row);");
+const scoreBeforeCat = game("score");
+ticks(1);
+check(game("score") === scoreBeforeCat + 200 && game("hurtFlashTicks") === 0, "eating a scared cat does not flash");
+
+game("setPhase('won');");
+check(elements["overlay-text"].textContent.includes("Final score: " + game("score"))
+  && elements["overlay-text"].textContent.includes("Best Rush: x3"), "win screen shows score and Best Rush: x3");
+
+game("restartGame();");
+check(game("maxComboThisRun") === 1, "play again resets peak Rush");
+press("x");
+game("cats.forEach((c) => (c.penTicks = 1e9)); lives = 1; loseLife();");
+check(game("gamePhase === 'lost' && hurtFlashTicks === GAME_OVER_FLASH_TICKS"), "game over: longer flash");
+check(!elements["overlay-text"].textContent.includes("Best Rush"), "no Best Rush line when the peak was only x1");
+ticks(game("GAME_OVER_FLASH_TICKS"));
+check(game("hurtFlashTicks") === 0, "game-over flash still fades behind the end screen");
+
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) FAILED.`);
 process.exit(failures === 0 ? 0 : 1);
