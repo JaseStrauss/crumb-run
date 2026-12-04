@@ -62,6 +62,19 @@ h1 {
   animation: poof 350ms ease-out;
 }
 
+/* While playing, the remaining life mice hop in a little wave */
+#lives.playing .life:not(.lost) {
+  animation: hop 900ms ease-in-out infinite;
+}
+#lives.playing .life:nth-child(2) { animation-delay: 150ms; }
+#lives.playing .life:nth-child(3) { animation-delay: 300ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  #lives.playing .life:not(.lost) {
+    animation: none;
+  }
+}
+
 #power {
   color: #7f8cff;
   font-weight: bold;
@@ -71,7 +84,6 @@ h1 {
   color: #ff9f43;
   font-weight: bold;
 }
-
 /* Canvas is 360x360 inside, shown 2x bigger (720px) on wide screens and
    shrunk to fit on narrow ones. "pixelated" keeps pixel art sharp. */
 #game {
@@ -323,6 +335,12 @@ h1 {
   0% { opacity: 1; transform: scale(1); filter: brightness(1); }
   35% { opacity: 1; transform: scale(1.5); filter: brightness(2.5); }
   100% { opacity: 0; transform: scale(0.2); filter: brightness(1); }
+}
+
+/* Life icon hop: quick 3px bounce, then rest */
+@keyframes hop {
+  0%, 40%, 100% { transform: translateY(0); }
+  20% { transform: translateY(-3px); }
 }
 
 /* Gentle fade for the start screen's "Press any key to start" */

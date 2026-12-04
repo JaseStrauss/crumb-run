@@ -1136,10 +1136,28 @@ const scoreEl = document.getElementById("score");
 const livesEl = document.getElementById("lives");
 // One mouse icon per life (life-0 .. life-2 in index.html), using the real sprite.
 const lifeEls = [0, 1, 2].map((i) => document.getElementById("life-" + i));
-lifeEls.forEach((el) => {
-  const img = SPRITE_IMAGES.mouse1;
-  if (img && img.toDataURL) el.src = img.toDataURL();
+// Both walk frames, so the life mice can walk in place while playing.
+const lifeFrameSrc = ["mouse1", "mouse2"].map((name) => {
+  const img = SPRITE_IMAGES[name];
+  return img && img.toDataURL ? img.toDataURL() : null;
 });
+const LIFE_FRAME_TICKS = 2 * WALK_FRAME_TICKS; // a bit slower than the real mouse
+const lifeReducedMotion =
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+let lifeFrame = -1;
+let lifeFrameTicks = 0;
+function setLifeFrame(frame) {
+  if (frame === lifeFrame || !lifeFrameSrc[frame]) return; // only touch the DOM on a change
+  lifeFrame = frame;
+  lifeEls.forEach((el) => (el.src = lifeFrameSrc[frame]));
+}
+// Called every playing tick from update(): swap legs every LIFE_FRAME_TICKS.
+function updateLifeIcons() {
+  if (lifeReducedMotion) return;
+  lifeFrameTicks++;
+  setLifeFrame(Math.floor(lifeFrameTicks / LIFE_FRAME_TICKS) % 2);
+}
+setLifeFrame(0);
 const mutedEl = document.getElementById("muted");
 const bestEl = document.getElementById("best");
 const powerEl = document.getElementById("power");
@@ -1147,6 +1165,12 @@ const rushEl = document.getElementById("rush");
 function updateHud() {
   scoreEl.textContent = score;
   livesEl.setAttribute("aria-label", "Lives: " + lives);
+  // Life icons hop only while playing (see #lives.playing in style.css).
+  if (gamePhase === "playing") livesEl.classList.add("playing");
+  else {
+    livesEl.classList.remove("playing");
+    setLifeFrame(0); // stand still (legs together) off the playing screen
+  }
   // Icons past the remaining lives are hidden ("lost"); "poof" is added by loseLife().
   lifeEls.forEach((el, i) => {
     if (i < lives) {
@@ -1311,6 +1335,7 @@ function update() {
   }
   updateTimers();
   updateFloatTexts();
+  updateLifeIcons();
   updateMouse(); // mouse first, so cats aim at where it is now
   updateCats();
   checkCollisions(); // may end the game ("lost") before the win check
