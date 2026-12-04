@@ -22,6 +22,11 @@ h1 {
   margin-bottom: 8px;
 }
 
+#power {
+  color: #7f8cff;
+  font-weight: bold;
+}
+
 /* Canvas is 360x360 inside, shown 2x bigger. "pixelated" keeps pixel art sharp. */
 #game {
   width: 720px;

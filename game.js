@@ -44,6 +44,15 @@ const SCARED_CAT_SPEED = 2; // tiles per second (~60%)
 const SCARED_CAT_STEP = (SCARED_CAT_SPEED * TILE) / TICKS_PER_SEC; // 0.8 px/tick
 const SCARED_CAT_POINTS = 200;
 const HIT_DISTANCE = TILE / 2; // centers closer than this = touching
+
+// Floating score text ("+10" that rises and fades)
+const FLOAT_TEXT_TICKS = 40; // how long it stays (40 ticks = 2/3 s)
+const FLOAT_TEXT_RISE = 0.4; // pixels it moves up per tick
+const FLOAT_TEXT_MAX = 20; // never keep more than this many
+
+// High score, saved in the browser (localStorage = a tiny notebook the
+// browser keeps for this page, so it survives a refresh)
+const BEST_SCORE_KEY = "crumbRunBest";
 const BLINK_TICKS = 6; // mouse blink speed when invincible
 const FLASH_TICKS = 9; // scared cat flash (~150 ms)
 
@@ -86,6 +95,11 @@ let gamePhase = "ready"; // "ready" (start screen) | "playing" | "won" | "lost"
 // Timers: each counts DOWN one per tick. 0 = off.
 let invincibleTicks = 0; // >0: cats can't hurt the mouse (it blinks)
 let scaredTicks = 0; // >0: big cheese power is active
+
+let floatTexts = []; // [{ x, y, text, ticks, color }]
+let bestScore = 0;
+let bestScoreSaved = true; // false if the browser won't let us save
+let newBestThisGame = false;
 
 // Read MAZE_MAP into `grid`, remember start spots, and blank them out.
 function loadMaze() {
@@ -165,10 +179,12 @@ function eatAt(col, row) {
     crumbsLeft--;
     updateHud();
     soundCrumb();
+    addFloatText(centerX(col), centerY(row), "+" + CRUMB_POINTS, "#ffd93d");
   } else if (grid[row][col] === "O") {
     grid[row][col] = " ";
     startScared();
     soundBigCheese();
+    addFloatText(centerX(col), centerY(row), "POWER!", "#7f8cff");
   }
 }
 
@@ -179,6 +195,50 @@ function startScared() {
   for (const cat of cats) {
     if (cat.penTicks === 0) cat.scared = true;
   }
+  updateHud(); // show the power countdown
+}
+
+// ---------------------------------------------------------------------
+//  Floating score text
+// ---------------------------------------------------------------------
+// x, y are canvas pixels (the center of where it starts).
+function addFloatText(x, y, text, color) {
+  floatTexts.push({ x, y, text, color, ticks: FLOAT_TEXT_TICKS });
+  if (floatTexts.length > FLOAT_TEXT_MAX) floatTexts.shift(); // drop the oldest
+}
+
+function updateFloatTexts() {
+  for (const ft of floatTexts) {
+    ft.ticks--;
+    ft.y -= FLOAT_TEXT_RISE;
+  }
+  floatTexts = floatTexts.filter((ft) => ft.ticks > 0);
+}
+
+// ---------------------------------------------------------------------
+//  High score
+// ---------------------------------------------------------------------
+// Some browsers block localStorage for files opened from disk (file://).
+// try/catch means the game still works; it just can't remember the best.
+function loadBestScore() {
+  try {
+    bestScore = Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
+    bestScoreSaved = true;
+  } catch (err) {
+    bestScoreSaved = false;
+  }
+}
+
+// Called when a game ends. Returns true if this is a new record.
+function recordBestScore() {
+  if (score <= bestScore) return false;
+  bestScore = score;
+  try {
+    localStorage.setItem(BEST_SCORE_KEY, String(bestScore));
+  } catch (err) {
+    bestScoreSaved = false;
+  }
+  return true;
 }
 
 function updateMouse() {
@@ -264,6 +324,7 @@ function resetCats() {
     penTicks: 0, // "pen lock": >0 means waiting in the box after being eaten
     facingLeft: false,
     walkTicks: i * WALK_FRAME_TICKS, // so the two cats don't step in sync
+    catKind: i === 0 ? "catA" : "catB", // which art: ginger tabby or round-ear cat
   }));
 }
 
@@ -386,6 +447,8 @@ function updateTimers() {
   if (scaredTicks > 0) {
     scaredTicks--;
     if (scaredTicks === 0) cats.forEach((cat) => (cat.scared = false));
+    // Refresh the "Power: Ns" countdown once per second (and when it hits 0).
+    if (scaredTicks % TICKS_PER_SEC === 0) updateHud();
   }
 }
 
@@ -404,6 +467,7 @@ function checkCollisions() {
       score += SCARED_CAT_POINTS;
       updateHud();
       soundEatCat();
+      addFloatText(cat.x, cat.y, "+" + SCARED_CAT_POINTS, "#d6e4ff");
       sendCatToPen(cat, i); // moved away, so it can't be hit twice
     } else if (invincibleTicks === 0) {
       loseLife();
@@ -416,8 +480,8 @@ function loseLife() {
   lives--;
   updateHud();
   if (lives <= 0) {
+    setPhase("lost"); // stops the music first
     soundGameOver();
-    setPhase("lost");
     return;
   }
   soundHurt();
@@ -426,6 +490,7 @@ function loseLife() {
   resetCats();
   scaredTicks = 0;
   invincibleTicks = INVINCIBLE_TICKS;
+  updateHud(); // hides the power countdown
 }
 
 // Full reset, then show the start screen. Used on page load and by "Play again".
@@ -435,9 +500,11 @@ function restartGame() {
   lives = START_LIVES;
   invincibleTicks = 0;
   scaredTicks = 0;
+  floatTexts = [];
+  newBestThisGame = false;
+  loadBestScore(); // keeps the best; just re-reads it
   resetMouse();
   resetCats();
-  updateHud();
   setPhase("ready");
 }
 
@@ -452,7 +519,20 @@ const overlayHintEl = document.getElementById("overlay-hint");
 const playAgainBtn = document.getElementById("play-again");
 
 function setPhase(phase) {
+  const previousPhase = gamePhase;
   gamePhase = phase;
+
+  // Music only plays during "playing". Every other phase stops it, so it
+  // can't keep going behind the pause / win / game-over / start screens.
+  if (phase === "playing") {
+    // From the start screen, wait for the start jingle. From pause, go now.
+    startGameplayMusic(previousPhase === "ready" ? START_JINGLE_MS : 0);
+  } else {
+    stopGameplayMusic();
+  }
+
+  if (phase === "won" || phase === "lost") newBestThisGame = recordBestScore();
+  updateHud(); // best score, and power countdown only while playing
 
   if (phase === "playing") {
     overlayEl.classList.add("hidden");
@@ -465,12 +545,19 @@ function setPhase(phase) {
     overlayTextEl.textContent =
       "Eat every crumb. Dodge the cats!\n" +
       "Big cheese makes cats scared - catch them for 200.\n" +
-      "Move: arrow keys or WASD";
+      "Move: arrow keys or WASD\n" +
+      "Pause: P   Mute: M";
     overlayHintEl.textContent = "Press any key to start";
+    playAgainBtn.classList.add("hidden");
+  } else if (phase === "paused") {
+    overlayTitleEl.textContent = "Paused";
+    overlayTextEl.textContent = "Take a breath. The cats are waiting.";
+    overlayHintEl.textContent = "Press P to continue";
     playAgainBtn.classList.add("hidden");
   } else {
     overlayTitleEl.textContent = phase === "won" ? "You win!" : "Game over";
-    overlayTextEl.textContent = "Final score: " + score;
+    overlayTextEl.textContent =
+      "Final score: " + score + (newBestThisGame ? "\nNew best score!" : "");
     overlayHintEl.textContent = "or press R / Enter / Space";
     playAgainBtn.classList.remove("hidden");
   }
@@ -488,26 +575,43 @@ playAgainBtn.addEventListener("click", () => {
 // let a page make sound AFTER the player presses a key or clicks, so we
 // create it on the first key press (see unlockAudio in the input code).
 let audioCtx = null;
+// Every sound goes through masterBus, a volume knob in front of the speakers.
+// Mute (M key) turns that knob to 0, so even notes already playing go quiet.
+let masterBus = null;
+let audioMuted = false;
 
 function unlockAudio() {
   try {
-    if (!audioCtx)
+    if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterBus = audioCtx.createGain();
+      masterBus.gain.value = audioMuted ? 0 : 1;
+      masterBus.connect(audioCtx.destination);
+    }
     if (audioCtx.state === "suspended") audioCtx.resume();
   } catch (err) {
     audioCtx = null; // no sound support: the game still works, just silent
+    masterBus = null;
   }
 }
 
+function toggleMute() {
+  audioMuted = !audioMuted;
+  if (masterBus) masterBus.gain.value = audioMuted ? 0 : 1;
+  mutedEl.textContent = audioMuted ? "Muted (M)" : "";
+}
+
 // One beep. delayMs lets us line up several beeps into a little tune.
+// output = which volume knob to go through (default: masterBus).
 function playTone(
   freq,
   durationMs,
   type = "square",
   delayMs = 0,
   volume = 0.06,
+  output = masterBus,
 ) {
-  if (!audioCtx) return;
+  if (!audioCtx || !output || audioMuted) return;
   try {
     const start = audioCtx.currentTime + delayMs / 1000;
     const end = start + durationMs / 1000;
@@ -518,7 +622,7 @@ function playTone(
     gain.gain.setValueAtTime(volume, start);
     gain.gain.exponentialRampToValueAtTime(0.0001, end); // fade out (no click)
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(output);
     osc.start(start);
     osc.stop(end);
   } catch (err) {
@@ -533,6 +637,73 @@ function playTune(notes, type, volume) {
     playTone(freq, ms, type, delay, volume);
     delay += ms;
   }
+}
+
+// ---------------------------------------------------------------------
+//  Music (gameplay loop)
+// ---------------------------------------------------------------------
+// A quiet bass line: each bar is 8 notes, one every MUSIC_STEP_MS.
+// A timer plays the next bar every MUSIC_BAR_MS, forever, until stopped.
+// The music has its own volume knob (musicBus) so stopping it is easy:
+// turn that knob down and throw it away. Notes already queued go silent.
+const START_JINGLE_MS = 900;
+const MUSIC_STEP_MS = 200;
+const MUSIC_BAR_MS = 8 * MUSIC_STEP_MS; // 1.6 s
+const MUSIC_VOLUME = 0.03;
+const MUSIC_BARS = [
+  [131, 196, 262, 196, 110, 165, 220, 165], // C  ... A minor
+  [87, 131, 175, 131, 98, 147, 196, 147], //   F  ... G
+];
+
+let musicBus = null;
+let musicStartTimer = null;
+let musicLoopTimer = null;
+let musicBarIndex = 0;
+
+function playMusicBar() {
+  if (!musicBus) return;
+  const bar = MUSIC_BARS[musicBarIndex % MUSIC_BARS.length];
+  bar.forEach((freq, i) => {
+    playTone(freq, MUSIC_STEP_MS * 0.8, "triangle", i * MUSIC_STEP_MS, MUSIC_VOLUME, musicBus);
+  });
+  musicBarIndex++;
+}
+
+function startGameplayMusic(delayMs) {
+  stopGameplayMusic(); // never run two loops at once
+  if (!audioCtx || !masterBus) return;
+  musicBus = audioCtx.createGain();
+  musicBus.gain.value = 1;
+  musicBus.connect(masterBus);
+  musicBarIndex = 0;
+  musicStartTimer = setTimeout(() => {
+    playMusicBar();
+    musicLoopTimer = setInterval(playMusicBar, MUSIC_BAR_MS);
+  }, delayMs);
+}
+
+function stopGameplayMusic() {
+  clearTimeout(musicStartTimer);
+  clearInterval(musicLoopTimer);
+  musicStartTimer = null;
+  musicLoopTimer = null;
+  if (musicBus) {
+    try {
+      // Quick fade (about 0.05 s) instead of a hard cut, to avoid a click.
+      musicBus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
+    } catch (err) {
+      // ignore sound errors
+    }
+    musicBus = null;
+  }
+}
+
+// ---------------------------------------------------------------------
+//  Sound effects
+// ---------------------------------------------------------------------
+function soundStartJingle() {
+  playTune([[523, 110], [659, 110], [784, 110], [1047, 220], [784, 110], [1047, 240]], "square", 0.04);
+  playTune([[131, 330], [196, 330], [262, 240]], "triangle", 0.07); // bass under it
 }
 
 let crumbPitchHigh = false;
@@ -574,30 +745,57 @@ function soundHurt() {
     0.05,
   );
 }
+// Win / game over: a tune plus a bass line playing at the same time.
 function soundGameOver() {
   playTune(
     [
-      [392, 180],
-      [330, 180],
-      [262, 180],
-      [196, 400],
+      [392, 220],
+      [370, 220],
+      [349, 220],
+      [330, 260],
+      [262, 220],
+      [247, 220],
+      [196, 700],
     ],
     "sawtooth",
-    0.05,
+    0.045,
+  );
+  playTune(
+    [
+      [98, 660],
+      [82, 480],
+      [65, 1140],
+    ],
+    "triangle",
+    0.08,
   );
 }
 function soundWin() {
   playTune(
     [
-      [523, 100],
-      [659, 100],
-      [784, 100],
-      [1047, 140],
-      [784, 100],
-      [1047, 300],
+      [523, 110],
+      [659, 110],
+      [784, 110],
+      [1047, 220],
+      [988, 110],
+      [1047, 110],
+      [1175, 110],
+      [1319, 160],
+      [1047, 160],
+      [1319, 480],
+    ],
+    "square",
+    0.04,
+  );
+  playTune(
+    [
+      [131, 330],
+      [175, 330],
+      [196, 330],
+      [262, 800],
     ],
     "triangle",
-    0.09,
+    0.08,
   );
 }
 
@@ -628,11 +826,30 @@ window.addEventListener("keydown", (event) => {
   if (SCROLL_KEYS.includes(event.key)) event.preventDefault(); // no page scrolling
   if (event.repeat && gamePhase !== "playing") return; // ignore held-down keys on screens
 
+  // M = mute / unmute, in any phase (on the start screen it does NOT start).
+  if (event.key === "m" || event.key === "M") {
+    if (!event.repeat) toggleMute();
+    return;
+  }
+
+  // P = pause / unpause. Only between "playing" and "paused"; on the
+  // start, win and game-over screens it does nothing.
+  if (event.key === "p" || event.key === "P") {
+    if (event.repeat) return;
+    if (gamePhase === "playing") setPhase("paused");
+    else if (gamePhase === "paused") setPhase("playing");
+    return;
+  }
+
+  // Paused: every other key is ignored (no queued turns).
+  if (gamePhase === "paused") return;
+
   if (gamePhase === "ready") {
     if (IGNORED_KEYS.includes(event.key) || /^F\d+$/.test(event.key)) return;
     event.preventDefault(); // e.g. Enter shouldn't also press a button
     unlockAudio();
-    setPhase("playing"); // this first key only starts; it doesn't move
+    soundStartJingle();
+    setPhase("playing"); // starts the music loop; this key doesn't move the mouse
     return;
   }
 
@@ -669,9 +886,16 @@ window.addEventListener("keydown", (event) => {
 // ---------------------------------------------------------------------
 const scoreEl = document.getElementById("score");
 const livesEl = document.getElementById("lives");
+const mutedEl = document.getElementById("muted");
+const bestEl = document.getElementById("best");
+const powerEl = document.getElementById("power");
 function updateHud() {
   scoreEl.textContent = score;
   livesEl.textContent = lives;
+  bestEl.textContent = bestScoreSaved ? bestScore : "-";
+  // Power countdown: only while the big cheese power is on (and not on end screens).
+  const showPower = scaredTicks > 0 && (gamePhase === "playing" || gamePhase === "paused");
+  powerEl.textContent = showPower ? "Power: " + Math.ceil(scaredTicks / TICKS_PER_SEC) + "s" : "";
 }
 
 // ---------------------------------------------------------------------
@@ -717,8 +941,9 @@ function drawMouse() {
 
 function drawCats() {
   for (const cat of cats) {
+    // catKind picks the art ("catA" or "catB"); walk frames are 1 and 2.
     let frame =
-      Math.floor(cat.walkTicks / WALK_FRAME_TICKS) % 2 === 0 ? "cat1" : "cat2";
+      cat.catKind + (Math.floor(cat.walkTicks / WALK_FRAME_TICKS) % 2 === 0 ? "1" : "2");
     // Scared: blue sprite that flashes between full and see-through.
     const flashDim =
       cat.scared && Math.floor(scaredTicks / FLASH_TICKS) % 2 === 0;
@@ -735,12 +960,26 @@ function drawCats() {
   }
 }
 
+function drawFloatTexts() {
+  ctx.font = "bold 10px 'Courier New', monospace";
+  ctx.textAlign = "center";
+  for (const ft of floatTexts) {
+    ctx.globalAlpha = ft.ticks / FLOAT_TEXT_TICKS; // fades out as it rises
+    ctx.fillStyle = "#0b0b16"; // dark shadow so it reads over walls
+    ctx.fillText(ft.text, Math.round(ft.x) + 1, Math.round(ft.y) + 1);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+  }
+  ctx.globalAlpha = 1;
+}
+
 function draw() {
   ctx.fillStyle = "#0b0b16"; // dark background
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   drawMaze();
   drawCats();
   drawMouse(); // mouse drawn last so it's on top
+  drawFloatTexts(); // score popups above everything
 }
 
 // ---------------------------------------------------------------------
@@ -751,16 +990,17 @@ function draw() {
 // same speed on every monitor. The "accumulator" is a piggy bank of
 // time: we add real time in, and spend it in 1/60-sec chunks.
 function update() {
-  if (gamePhase !== "playing") return; // frozen on start / win / game over
+  if (gamePhase !== "playing") return; // frozen on start / pause / win / game over
   updateTimers();
+  updateFloatTexts();
   updateMouse(); // mouse first, so cats aim at where it is now
   updateCats();
   checkCollisions(); // may end the game ("lost") before the win check
   // Win check last: a cat touching you on the same tick as your last
   // crumb still counts. Losing your LAST life that tick = game over.
   if (gamePhase === "playing" && crumbsLeft === 0) {
+    setPhase("won"); // stops the music first
     soundWin();
-    setPhase("won");
   }
 }
 
