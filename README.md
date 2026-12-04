@@ -14,6 +14,7 @@ Double-click `index.html` (or open it in any modern browser). That's it. It work
 | --- | --- |
 | **Move** | Arrow keys or WASD. Press a turn early and the mouse takes it at the next opening. |
 | **Crumbs** | +10 each (a little "+10" floats up). Eat every crumb to **win**. |
+| **Cheese Rush** | Eat the next crumb within 1 s and the multiplier goes up: x2, x3, up to x5 (so a crumb can be worth 20, 30, 40, 50). The HUD shows `Rush: x3` and the popup shows `+30 x3`. Wait too long or get caught and it drops back to x1. |
 | **Cats** | Two cats: a striped ginger tabby (chases harder) and a round-eared cat with a grey belly (wanders more). Touching one costs a life. You start with 3. Everyone goes back to their start spots and you blink for 2.5 s (safe). |
 | **Big cheese** | One in each corner. Cats turn blue, flash and slow down for 6 s. Touch a blue cat for **+200**. It goes back to the box for 2 s, then comes out again. The HUD shows `Power: Ns` while it lasts. |
 | **Mouse holes** | The two dark holes on the left and right of the middle row are a pair. Walk into one and you pop out of the other, still moving the same way. You blink for a moment (about 0.4 s of safety). Cats walk over holes but can't use them. |
@@ -46,6 +47,7 @@ The maze is `MAZE_MAP` near the top of `game.js` (15 x 15): `#` wall, `.` crumb,
 - **`CHEATS_ON` must stay `false` for share builds.** When `true`, pressing C during play eats every crumb (handy for testing the win screen).
 - **Win vs. collision order.** Each tick runs: timers, mouse, cats, collisions, and **then** the win check. If a cat catches you on the same tick you eat the last crumb and it was your last life, it's game over, not a win. If you still have lives left, you lose one and still win.
 - **Scared cats and the pen.** Each cat has its own `scared` flag. An eaten cat goes back to its start tile, waits 2 s (`penTicks`), then walks out through the door **orange and dangerous**, even if the 6 s scared timer is still running. Cats in the box when a big cheese is eaten do not turn scared. Eating another big cheese restarts the 6 s timer.
+- **Cheese Rush.** `COMBO_WINDOW_TICKS` (1 s, which is 4 tiles of mouse travel: a crumb row chains, but 4+ empty tiles break it; 2 s was too forgiving) and `COMBO_MAX` (5) in `game.js`. Each crumb: if the window from the last crumb is still open, multiplier +1 (capped), else x1; then the window restarts. Points = 10 x multiplier. Reset on losing a life, on play again, and when the window runs out. Big cheese, eating cats, mouse holes and pause do not touch it (pause freezes the window). The `CHEATS_ON` C key gives a flat 10 per crumb and does not simulate the rush.
 - **Mouse holes.** A jump happens only when the mouse **arrives** on a hole by moving, never while standing on one, so popping out of a hole can't send you back. After a jump there are 24 ticks (about 0.4 s) of grace with no new jump (`HOLE_GRACE_TICKS`) and the same time of safety from cats (`HOLE_INVINCIBLE_TICKS`; the mouse blinks). Holes count as floor, not walls, and not as crumbs.
 - **One-way door.** Once a cat has left the box, the door tile counts as a wall for it, so cats don't wander back in.
 - **Cat art.** `catA1`/`catA2` (tabby) and `catB1`/`catB2` (round ears) are the two walk frames of each cat; `cat.catKind` picks the pair. Scared cats share `scaredCat`.
@@ -61,12 +63,12 @@ The maze is `MAZE_MAP` near the top of `game.js` (15 x 15): `#` wall, `.` crumb,
 node tests/run-scenarios.mjs
 ```
 
-This loads the real `sprites.js` and `game.js` with a fake page and checks: start screen and key handling, music start/stop and mute, pause, score popups, power countdown, high score saving (and blocked storage), mouse holes (both directions, no bounce, grace, cats don't teleport), crumb scoring, lives and invincibility, eating scared cats, game over, play again reset, the win vs. collision order, a boxed-in cat not crashing, and `CHEATS_ON` being `false`. Exit code 0 means everything passed.
+This loads the real `sprites.js` and `game.js` with a fake page and checks: start screen and key handling, Cheese Rush (multiplier, cap, window, resets), music start/stop and mute, pause, score popups, power countdown, high score saving (and blocked storage), mouse holes (both directions, no bounce, grace, cats don't teleport), crumb scoring, lives and invincibility, eating scared cats, game over, play again reset, the win vs. collision order, a boxed-in cat not crashing, and `CHEATS_ON` being `false`. Exit code 0 means everything passed.
 
 **Manual (in a browser):**
 
 1. Open `index.html`. The start screen shows and nothing moves. Press any key to start.
-2. Eat crumbs: +10 each with a short beep.
+2. Eat crumbs: +10 each with a short beep. Keep eating along a row: `Rush: x2`, `x3`... appears, popups show `+20 x2`, `+30 x3`, and the beep climbs in pitch. Stop for about 1 s (or walk back over empty tiles) and Rush disappears.
 3. Let a cat catch you: lives go down, positions reset, the mouse blinks.
 4. Eat a big cheese: cats turn blue and flash, and `Power: 6s` counts down in the HUD. Catch one for a floating +200; it returns to the box and comes out orange about 2 s later.
 5. Walk into a dark hole at the left or right end of the middle row: you hear a whoosh, see WHOOSH, and pop out of the other hole still moving the same way. Try both directions.
