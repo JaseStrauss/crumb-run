@@ -30,6 +30,8 @@ function fakeElement(id) {
     getContext: () => fakeCtx,
     classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
     listeners: {},
+    attributes: {},
+    setAttribute(name, value) { this.attributes[name] = String(value); },
     addEventListener(name, fn) { this.listeners[name] = fn; },
     blur() {},
   };
@@ -187,7 +189,10 @@ press("m");
 
 game("put(cats[0], mouse.col, mouse.row); cats[0].leavingPen = false;");
 ticks(1);
-check(game("lives") === 2 && elements.lives.textContent === 2, "live cat costs a life, HUD updates");
+check(game("lives") === 2 && elements.lives.attributes["aria-label"] === "Lives: 2", "live cat costs a life, HUD updates");
+check(elements["life-2"].classes.has("lost") && elements["life-2"].classes.has("poof")
+  && !elements["life-1"].classes.has("lost") && !elements["life-0"].classes.has("lost"),
+  "lost life: third icon poofs, two icons remain");
 check(game("invincibleTicks") === 150, "2.5 s invincibility after hit");
 game("put(cats[0], mouse.col, mouse.row);");
 ticks(1);
@@ -206,8 +211,11 @@ game("invincibleTicks = 0; put(cats[0], mouse.col, mouse.row); cats[0].penTicks 
 ticks(1);
 game("invincibleTicks = 0; put(cats[0], mouse.col, mouse.row);");
 ticks(1);
-check(game("gamePhase") === "lost" && elements["overlay-title"].textContent === "Game over",
-  "0 lives shows Game over");
+check(game("gamePhase") === "lost" && game("LOSE_TITLES").includes(elements["overlay-title"].textContent)
+  && elements["overlay-text"].textContent.startsWith("Final score:"),
+  "0 lives shows a lose headline, no map name");
+check(elements["life-0"].classes.has("poof") && [0, 1, 2].every((i) => elements["life-" + i].classes.has("lost"))
+  && elements.lives.attributes["aria-label"] === "Lives: 0", "last life icon poofs on game over");
 check(timers.size === 0 && game("musicBus") === null, "game over stops the music loop");
 check(elements.power.textContent === "", "power countdown hidden on end screen");
 check(game("bestScore") === 210 && sandbox.localStorage.store.get("crumbRunBest") === "210"
@@ -218,6 +226,8 @@ check(game("mouse.nextDir") !== "up", "arrows ignored on end screen");
 press("Enter");
 check(game("gamePhase") === "ready" && game("lives") === 3 && game("score") === 0 && game("crumbsLeft") === TOTAL_CRUMBS,
   "play again resets everything and shows start screen");
+check([0, 1, 2].every((i) => !elements["life-" + i].classes.has("lost") && !elements["life-" + i].classes.has("poof"))
+  && elements.lives.attributes["aria-label"] === "Lives: 3", "play again restores three life icons");
 check(timers.size === 0, "no music on the start screen after play again");
 check(elements.best.textContent === 210 && game("floatTexts.length") === 0,
   "play again keeps the best score and clears popups");
@@ -243,11 +253,43 @@ game(`
   cats.forEach((c) => (c.penTicks = 9999));
 `);
 ticks(1);
-check(game("gamePhase") === "won" && elements["overlay-title"].textContent === "You win!",
-  "eating the last crumb safely = win");
+check(game("gamePhase === 'playing' && winCelebrateTicks === WIN_CELEBRATE_TICKS && winSparkleTile.col === 5 && winSparkleTile.row === 7"),
+  "last crumb starts the win sparkle at its tile (not the win screen yet)");
+game("const c0 = cats[0]; c0.penTicks = 0; c0.leavingPen = false; put(c0, mouse.col, mouse.row);");
+const livesInSting = game("lives");
+ticks(1);
+check(game("lives") === livesInSting && game("gamePhase") === "playing", "cat touching during the sparkle costs no life");
+press("p");
+ticks(5);
+check(game("gamePhase") === "paused" && game("winCelebrateTicks") === game("WIN_CELEBRATE_TICKS") - 1,
+  "pause during the sparkle freezes it");
+press("p");
+ticks(game("WIN_CELEBRATE_TICKS") - 2);
+check(game("gamePhase") === "playing" && game("winCelebrateTicks") === 1, "sparkle still running one tick before the end");
+ticks(1);
+check(game("gamePhase") === "won" && game("WIN_TITLES").includes(elements["overlay-title"].textContent),
+  "eating the last crumb safely = win headline (after the sparkle)");
+check(elements["overlay-text"].textContent.startsWith("Pantry secured\nFinal score:"),
+  "win screen reveals the map: 'Pantry secured' above the score");
 check(timers.size === 0 && game("musicBus") === null, "win stops the music loop");
 check(game("bestScore") === 210 && !elements["overlay-text"].textContent.includes("New best"),
   "lower score does not replace the best");
+
+// A gold last crumb gets the same win sparkle.
+press("r");
+press("x");
+game(`
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c] === "." || grid[r][c] === "*") grid[r][c] = " ";
+  grid[7][5] = "*"; crumbsLeft = 1;
+  put(mouse, 6, 7); mouse.dir = "left"; mouse.x = centerX(5) + 1;
+  cats.forEach((c) => (c.penTicks = 9999));
+`);
+ticks(1);
+check(game("gamePhase === 'playing' && winCelebrateTicks > 0 && winSparkleTile.col === 5"), "gold last crumb starts the win sparkle");
+ticks(game("WIN_CELEBRATE_TICKS"));
+check(game("gamePhase") === "won", "gold last crumb: win screen after the sparkle");
+press("r");
+check(game("winCelebrateTicks === 0 && winSparkleTile === null"), "play again clears the win sparkle");
 
 // Popups: capped at 20, and they disappear after their time is up.
 check(game(`
@@ -513,6 +555,31 @@ check(game("levelIndex") === 0, "New map button picks a different map too");
 Math.random = realRandom;
 press("n");
 check(game("levelIndex") === 0 && game("gamePhase") === "playing", "N on the start screen just starts (no map change)");
+
+// Alert telegraph: helper only (drawing goes to a fake canvas).
+game(`restartGame();
+  var alertCat = cats[0];
+  alertCat.leavingPen = false; alertCat.penTicks = 0; alertCat.scared = false;
+  var alertDir = Object.keys(DIRS).find((d) => !isWall(mouse.col + DIRS[d].dx, mouse.row + DIRS[d].dy));
+  var parkCat = (n) => { alertCat.col = mouse.col + DIRS[alertDir].dx * n; alertCat.row = mouse.row + DIRS[alertDir].dy * n; };`);
+game("parkCat(1)");
+check(game("isCatAdjacentToMouse(alertCat)") === true, "alert: cat one tile from mouse");
+game("parkCat(2)");
+check(game("isCatAdjacentToMouse(alertCat)") === false, "alert: cat two tiles away is not adjacent");
+game("parkCat(0)");
+check(game("isCatAdjacentToMouse(alertCat)") === false, "alert: cat on the mouse's tile is not adjacent");
+game("parkCat(1); alertCat.scared = true");
+check(game("isCatAdjacentToMouse(alertCat)") === false, "alert: scared cat never alerts");
+game("alertCat.scared = false; alertCat.penTicks = 5");
+check(game("isCatAdjacentToMouse(alertCat)") === false, "alert: cat waiting in the pen never alerts");
+game("alertCat.penTicks = 0; alertCat.leavingPen = true");
+check(game("isCatAdjacentToMouse(alertCat)") === false, "alert: cat leaving the pen never alerts");
+check(game("['catAAlert', 'catBAlert'].every((n) => SPRITES[n].length === 12 && SPRITES[n].every((r) => r.length === 12 && [...r].every((ch) => ch === '.' || ch in PALETTE)))"),
+  "alert sprites are 12x12 with known palette letters");
+game("restartGame();");
+
+check(game("WIN_TITLES.length >= 5 && LOSE_TITLES.length >= 5 && !WIN_TITLES.some((t) => LOSE_TITLES.includes(t))"),
+  "end-screen headline pools: 5+ each, no line in both");
 
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) FAILED.`);
 process.exit(failures === 0 ? 0 : 1);

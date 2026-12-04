@@ -4,7 +4,7 @@ A small maze game from a game jam. You are a mouse collecting cheese crumbs whil
 
 Open `index.html` in any browser. No install, no server. Works from `file://`.
 
-Each visit starts on one of **five different mazes** (chosen at random). The game never tells you which one it is — same maze when you **Play again**, a new surprise when you pick **New map**.
+Each visit starts on one of **five different mazes** (chosen at random). The game doesn't tell you which one it is until you win — same maze when you **Play again**, a new surprise when you pick **New map**.
 
 ## Quick controls
 
@@ -36,7 +36,7 @@ Eat **every** crumb on the map — regular crumbs and five hidden **gold** crumb
 
 ## Cats and lives
 
-Two cats patrol the maze: a striped ginger tabby (chases harder) and a round-eared cat with a grey belly (more random). You start with **3 lives**.
+Two cats patrol the maze: a striped ginger tabby (chases harder) and a round-eared cat with a grey belly (more random). You start with **3 lives**. The HUD shows three little mouse icons; while you are playing they walk in place and hop in a short wave (turns off if you prefer reduced motion).
 
 Touch a cat and you lose a life. Everyone resets to their starting spots and you **blink for about 2.5 seconds** (you cannot be caught during that time). The screen flashes red briefly when you are hit; game over uses a slightly longer flash.
 
@@ -80,4 +80,4 @@ Browsers require a key press before audio, so the title screen is silent until y
 
 ## Hacking (jam friends)
 
-Plain HTML/CSS/JS, no build step. **Art:** `sprites.js` (12×12 letter grids + `PALETTE`). **Maps:** `LEVELS` at the top of `game.js` — each entry has a `name` (code/tests only), 15×15 `map`, and `penDoor` / `penExit` for the cat box. Tiles: `#` wall, `.` crumb, `*` gold, `O` big cheese, `S` mouse, `1`/`2` cats, `a`/`b` hole pair. Keep **100** crumbs (95 `.` + 5 `*`), **4** cheese, one hole pair, both cats able to leave the pen. **Checks:** `node tests/run-scenarios.mjs` (Node 18+).
+Plain HTML/CSS/JS, no build step. **Art:** `sprites.js` (12×12 letter grids + `PALETTE`). **Favicon:** `node tools/bake-favicon.mjs` writes `favicon.png` from `mouse1` (re-run if the mouse sprite or palette changes). **Maps:** `LEVELS` at the top of `game.js` — each entry has a `name` (shown on the win screen, e.g. "Pantry secured"), 15×15 `map`, and `penDoor` / `penExit` for the cat box. Tiles: `#` wall, `.` crumb, `*` gold, `O` big cheese, `S` mouse, `1`/`2` cats, `a`/`b` hole pair. Keep **100** crumbs (95 `.` + 5 `*`), **4** cheese, one hole pair, both cats able to leave the pen. **Checks:** `node tests/run-scenarios.mjs` (Node 18+).

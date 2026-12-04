@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <title>Crumb Run</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="icon" type="image/png" href="favicon.png">
 </head>
 <body>
   <h1>Crumb Run</h1>
@@ -15,7 +16,8 @@
     <span id="power"></span>
     <span id="rush"></span>
     <span id="muted"></span>
-    <span>Lives: <span id="lives">3</span></span>
+    <!-- One mouse icon per life; game.js fills the sprites and the label -->
+    <span id="lives" role="img" aria-label="Lives: 3"><img id="life-0" class="life" alt=""><img id="life-1" class="life" alt=""><img id="life-2" class="life" alt=""></span>
   </div>
 
   <div id="stage">
@@ -30,7 +32,7 @@
 
         <!-- Start screen only. game.js shows/hides it and fills the icons. -->
         <div id="intro" class="hidden">
-          <p class="intro-tagline">Raid the pantry. Dodge the cats.</p>
+          <p class="intro-tagline">Raid the house. Dodge the cats.</p>
 
           <section class="intro-section">
             <h3>Goal</h3>

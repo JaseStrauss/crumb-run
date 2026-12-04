@@ -72,6 +72,26 @@ const HURT_FLASH_TICKS = 15; // 0.25 s
 const GAME_OVER_FLASH_TICKS = Math.round(HURT_FLASH_TICKS * 1.5); // a bit longer
 const BLINK_TICKS = 6; // mouse blink speed when invincible
 const FLASH_TICKS = 9; // scared cat flash (~150 ms)
+const WIN_CELEBRATE_TICKS = 24; // 0.4 s sparkle on the last crumb before the win screen
+const WIN_SPARKLE_COUNT = 8;
+
+// End-screen headlines: one is picked at random each time. Keep win and
+// lose lines obviously different so the result is clear at a glance.
+const WIN_TITLES = [
+  "Heist complete!",
+  "House cleared!",
+  "Every crumb accounted for",
+  "The cats are filing a complaint",
+  "Mission: Crumblished!",
+];
+const LOSE_TITLES = [
+  "Busted!",
+  "Caught whisker-deep",
+  "House security wins this round",
+  "The cats send their regards",
+  "Evicted from the crumbs",
+];
+const OVERLAY_TITLE_MIN_PX = 18; // shrink long headlines to fit; short ones stay at CSS size
 
 // ---------------------------------------------------------------------
 //  Maze maps (15 x 15 each)
@@ -234,6 +254,8 @@ let comboTicks = 0; // >0: combo window still open
 let maxComboThisRun = 1; // highest Rush reached this game (shown on the end screen)
 let hurtFlashTicks = 0; // >0: red flash on screen
 let hurtFlashLength = HURT_FLASH_TICKS; // full length of the current flash (for fading)
+let winCelebrateTicks = 0; // >0: last crumb eaten, sparkle playing, win screen next
+let winSparkleTile = null; // { col, row } of the last crumb eaten
 let bestScore = 0;
 let bestScoreSaved = true; // false if the browser won't let us save
 let newBestThisGame = false;
@@ -337,20 +359,23 @@ function eatAt(col, row) {
     soundBigCheese();
     addFloatText(centerX(col), centerY(row), "POWER!", "#7f8cff");
   }
+  if (crumbsLeft === 0 && !winSparkleTile) winSparkleTile = { col, row }; // the last crumb
 }
 
 // Points for one crumb, with Cheese Rush: still inside the combo window
 // from the last crumb -> multiplier +1 (up to COMBO_MAX), else back to x1.
 // Every crumb reopens the window. Gold crumbs pass a bigger base and color.
 function scoreCrumb(col, row, basePoints = CRUMB_POINTS, color = "#ffd93d") {
-  comboMultiplier = comboTicks > 0 ? Math.min(comboMultiplier + 1, COMBO_MAX) : 1;
+  comboMultiplier =
+    comboTicks > 0 ? Math.min(comboMultiplier + 1, COMBO_MAX) : 1;
   comboTicks = COMBO_WINDOW_TICKS;
   maxComboThisRun = Math.max(maxComboThisRun, comboMultiplier); // remember the peak
   const points = basePoints * comboMultiplier;
   score += points;
   updateHud();
   soundCrumb();
-  const label = comboMultiplier > 1 ? "+" + points + " x" + comboMultiplier : "+" + points;
+  const label =
+    comboMultiplier > 1 ? "+" + points + " x" + comboMultiplier : "+" + points;
   addFloatText(centerX(col), centerY(row), label, color);
 }
 
@@ -629,6 +654,14 @@ function updateCat(cat) {
   cat.walkTicks++;
 }
 
+// True when a chasing cat on open floor is exactly one tile (up/down/left/right)
+// from the mouse. Used only for the "alert" sprite; no gameplay effect.
+function isCatAdjacentToMouse(cat) {
+  if (cat.scared || cat.leavingPen || cat.penTicks > 0) return false;
+  if (isWall(cat.col, cat.row) || isWall(mouse.col, mouse.row)) return false;
+  return Math.abs(cat.col - mouse.col) + Math.abs(cat.row - mouse.row) === 1;
+}
+
 function updateCats() {
   cats.forEach(updateCat);
 }
@@ -682,6 +715,7 @@ function loseLife() {
   lives--;
   resetCombo(); // getting caught ends the rush
   updateHud();
+  if (lifeEls[lives]) lifeEls[lives].classList.add("poof"); // the icon just lost animates away
   if (lives <= 0) {
     startHurtFlash(GAME_OVER_FLASH_TICKS);
     setPhase("lost"); // stops the music first
@@ -717,6 +751,8 @@ function restartGame({ newMap = false } = {}) {
   resetCombo();
   maxComboThisRun = 1;
   hurtFlashTicks = 0;
+  winCelebrateTicks = 0;
+  winSparkleTile = null;
   newBestThisGame = false;
   loadBestScore(); // keeps the best; just re-reads it
   resetMouse();
@@ -729,6 +765,7 @@ function restartGame({ newMap = false } = {}) {
 // ---------------------------------------------------------------------
 // One HTML panel on top of the canvas; we just swap its text.
 const overlayEl = document.getElementById("overlay");
+const panelEl = document.getElementById("panel");
 const overlayTitleEl = document.getElementById("overlay-title");
 const overlayTextEl = document.getElementById("overlay-text");
 const overlayHintEl = document.getElementById("overlay-hint");
@@ -737,12 +774,45 @@ const newMapBtn = document.getElementById("new-map");
 const introEl = document.getElementById("intro");
 
 // Start-screen tip icons reuse the real sprites, so they always match the maze.
-[["icon-crumb", "goldCrumb"], ["icon-hole", "mouseHole"], ["icon-cheese", "bigCheese"]].forEach(
-  ([id, sprite]) => {
-    const img = SPRITE_IMAGES[sprite];
-    if (img && img.toDataURL) document.getElementById(id).src = img.toDataURL();
+[
+  ["icon-crumb", "goldCrumb"],
+  ["icon-hole", "mouseHole"],
+  ["icon-cheese", "bigCheese"],
+].forEach(([id, sprite]) => {
+  const img = SPRITE_IMAGES[sprite];
+  if (img && img.toDataURL) document.getElementById(id).src = img.toDataURL();
+});
+
+// One random headline from WIN_TITLES / LOSE_TITLES.
+function pickTitle(titles) {
+  return titles[Math.floor(Math.random() * titles.length)];
+}
+
+// Long end-screen titles stay on one line (see #overlay-title in style.css).
+// Short titles keep the CSS font size; long ones shrink down to OVERLAY_TITLE_MIN_PX.
+function fitOverlayTitle() {
+  if (
+    !overlayTitleEl?.style ||
+    !panelEl ||
+    typeof getComputedStyle !== "function"
+  )
+    return;
+  overlayTitleEl.style.fontSize = "";
+  const panelStyle = getComputedStyle(panelEl);
+  const clientW = panelEl.clientWidth;
+  if (clientW == null || clientW <= 0) return; // stub DOM in Node tests has no real layout
+  const maxW =
+    clientW -
+    parseFloat(panelStyle.paddingLeft) -
+    parseFloat(panelStyle.paddingRight);
+  if (!(maxW > 0)) return;
+
+  let size = parseFloat(getComputedStyle(overlayTitleEl).fontSize);
+  while (overlayTitleEl.scrollWidth > maxW && size > OVERLAY_TITLE_MIN_PX) {
+    size--;
+    overlayTitleEl.style.fontSize = size + "px";
   }
-);
+}
 
 function setPhase(phase) {
   const previousPhase = gamePhase;
@@ -784,8 +854,11 @@ function setPhase(phase) {
     playAgainBtn.classList.add("hidden");
     newMapBtn.classList.add("hidden");
   } else {
-    overlayTitleEl.textContent = phase === "won" ? "You win!" : "Game over";
+    overlayTitleEl.textContent = pickTitle(
+      phase === "won" ? WIN_TITLES : LOSE_TITLES,
+    );
     overlayTextEl.textContent =
+      (phase === "won" ? LEVELS[levelIndex].name + " secured\n" : "") + // map revealed on win only
       "Final score: " +
       score +
       (maxComboThisRun > 1 ? "\nBest Rush: x" + maxComboThisRun : "") + // skip if never above x1
@@ -794,7 +867,12 @@ function setPhase(phase) {
     playAgainBtn.classList.remove("hidden");
     newMapBtn.classList.remove("hidden");
   }
+  fitOverlayTitle();
 }
+
+window.addEventListener("resize", () => {
+  if (!overlayEl.classList.contains("hidden")) fitOverlayTitle();
+});
 
 playAgainBtn.addEventListener("click", () => {
   playAgainBtn.blur(); // so a later key press doesn't "click" it again
@@ -901,7 +979,14 @@ function playMusicBar() {
   if (!musicBus) return;
   const bar = MUSIC_BARS[musicBarIndex % MUSIC_BARS.length];
   bar.forEach((freq, i) => {
-    playTone(freq, MUSIC_STEP_MS * 0.8, "triangle", i * MUSIC_STEP_MS, MUSIC_VOLUME, musicBus);
+    playTone(
+      freq,
+      MUSIC_STEP_MS * 0.8,
+      "triangle",
+      i * MUSIC_STEP_MS,
+      MUSIC_VOLUME,
+      musicBus,
+    );
   });
   musicBarIndex++;
 }
@@ -940,11 +1025,40 @@ function stopGameplayMusic() {
 // ---------------------------------------------------------------------
 function soundWhoosh() {
   // Quick slide down then up: "fwoop"
-  playTune([[900, 40], [600, 40], [400, 40], [700, 40], [1100, 60]], "sine", 0.08);
+  playTune(
+    [
+      [900, 40],
+      [600, 40],
+      [400, 40],
+      [700, 40],
+      [1100, 60],
+    ],
+    "sine",
+    0.08,
+  );
 }
 function soundStartJingle() {
-  playTune([[523, 110], [659, 110], [784, 110], [1047, 220], [784, 110], [1047, 240]], "square", 0.04);
-  playTune([[131, 330], [196, 330], [262, 240]], "triangle", 0.07); // bass under it
+  playTune(
+    [
+      [523, 110],
+      [659, 110],
+      [784, 110],
+      [1047, 220],
+      [784, 110],
+      [1047, 240],
+    ],
+    "square",
+    0.04,
+  );
+  playTune(
+    [
+      [131, 330],
+      [196, 330],
+      [262, 240],
+    ],
+    "triangle",
+    0.07,
+  ); // bass under it
 }
 
 let crumbPitchHigh = false;
@@ -1118,20 +1232,63 @@ window.addEventListener("keydown", (event) => {
 // ---------------------------------------------------------------------
 const scoreEl = document.getElementById("score");
 const livesEl = document.getElementById("lives");
+// One mouse icon per life (life-0 .. life-2 in index.html), using the real sprite.
+const lifeEls = [0, 1, 2].map((i) => document.getElementById("life-" + i));
+// Both walk frames, so the life mice can walk in place while playing.
+const lifeFrameSrc = ["mouse1", "mouse2"].map((name) => {
+  const img = SPRITE_IMAGES[name];
+  return img && img.toDataURL ? img.toDataURL() : null;
+});
+const LIFE_FRAME_TICKS = 2 * WALK_FRAME_TICKS; // a bit slower than the real mouse
+const lifeReducedMotion =
+  typeof matchMedia === "function" &&
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
+let lifeFrame = -1;
+let lifeFrameTicks = 0;
+function setLifeFrame(frame) {
+  if (frame === lifeFrame || !lifeFrameSrc[frame]) return; // only touch the DOM on a change
+  lifeFrame = frame;
+  lifeEls.forEach((el) => (el.src = lifeFrameSrc[frame]));
+}
+// Called every playing tick from update(): swap legs every LIFE_FRAME_TICKS.
+function updateLifeIcons() {
+  if (lifeReducedMotion) return;
+  lifeFrameTicks++;
+  setLifeFrame(Math.floor(lifeFrameTicks / LIFE_FRAME_TICKS) % 2);
+}
+setLifeFrame(0);
 const mutedEl = document.getElementById("muted");
 const bestEl = document.getElementById("best");
 const powerEl = document.getElementById("power");
 const rushEl = document.getElementById("rush");
 function updateHud() {
   scoreEl.textContent = score;
-  livesEl.textContent = lives;
+  livesEl.setAttribute("aria-label", "Lives: " + lives);
+  // Life icons hop only while playing (see #lives.playing in style.css).
+  if (gamePhase === "playing") livesEl.classList.add("playing");
+  else {
+    livesEl.classList.remove("playing");
+    setLifeFrame(0); // stand still (legs together) off the playing screen
+  }
+  // Icons past the remaining lives are hidden ("lost"); "poof" is added by loseLife().
+  lifeEls.forEach((el, i) => {
+    if (i < lives) {
+      el.classList.remove("lost");
+      el.classList.remove("poof");
+    } else {
+      el.classList.add("lost");
+    }
+  });
   bestEl.textContent = bestScoreSaved ? bestScore : "-";
   // Power countdown: only while the big cheese power is on (and not on end screens).
   const inGame = gamePhase === "playing" || gamePhase === "paused";
   const showPower = scaredTicks > 0 && inGame;
-  powerEl.textContent = showPower ? "Power: " + Math.ceil(scaredTicks / TICKS_PER_SEC) + "s" : "";
+  powerEl.textContent = showPower
+    ? "Power: " + Math.ceil(scaredTicks / TICKS_PER_SEC) + "s"
+    : "";
   // Cheese Rush: only shown at x2 or more.
-  rushEl.textContent = inGame && comboMultiplier > 1 ? "Rush: x" + comboMultiplier : "";
+  rushEl.textContent =
+    inGame && comboMultiplier > 1 ? "Rush: x" + comboMultiplier : "";
 }
 
 // ---------------------------------------------------------------------
@@ -1181,10 +1338,19 @@ function drawCats() {
   for (const cat of cats) {
     // catKind picks the art ("catA" or "catB"); walk frames are 1 and 2.
     let frame =
-      cat.catKind + (Math.floor(cat.walkTicks / WALK_FRAME_TICKS) % 2 === 0 ? "1" : "2");
+      cat.catKind +
+      (Math.floor(cat.walkTicks / WALK_FRAME_TICKS) % 2 === 0 ? "1" : "2");
     // Scared: blue sprite that flashes between full and see-through.
     const flashDim =
       cat.scared && Math.floor(scaredTicks / FLASH_TICKS) % 2 === 0;
+    // Alert: perked ears when the cat is one tile from the mouse.
+    if (
+      !cat.scared &&
+      gamePhase === "playing" &&
+      winCelebrateTicks === 0 &&
+      isCatAdjacentToMouse(cat)
+    )
+      frame = cat.catKind + "Alert";
     if (cat.scared) frame = "scaredCat";
     if (flashDim) ctx.globalAlpha = 0.45;
     drawSprite(
@@ -1219,6 +1385,28 @@ function drawHurtFlash() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 }
 
+// Win sting: small squares fly out from the last crumb's tile and fade.
+function drawWinSparkle() {
+  if (winCelebrateTicks <= 0 || !winSparkleTile) return;
+  const progress = 1 - winCelebrateTicks / WIN_CELEBRATE_TICKS; // 0 -> 1
+  const cx = centerX(winSparkleTile.col);
+  const cy = centerY(winSparkleTile.row);
+  const dist = 3 + progress * TILE; // flies out about one tile
+  const size = progress < 0.5 ? 3 : 2; // shrinks halfway through
+  ctx.globalAlpha = 1 - progress * 0.8;
+  for (let i = 0; i < WIN_SPARKLE_COUNT; i++) {
+    const angle = (i / WIN_SPARKLE_COUNT) * Math.PI * 2;
+    ctx.fillStyle = i % 2 === 0 ? "#ffffff" : "#ffd93d";
+    ctx.fillRect(
+      Math.round(cx + Math.cos(angle) * dist - size / 2),
+      Math.round(cy + Math.sin(angle) * dist - size / 2),
+      size,
+      size,
+    );
+  }
+  ctx.globalAlpha = 1;
+}
+
 function draw() {
   ctx.fillStyle = "#0b0b16"; // dark background
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1226,6 +1414,7 @@ function draw() {
   drawCats();
   drawMouse(); // mouse drawn last so it's on top
   drawFloatTexts(); // score popups above everything
+  drawWinSparkle();
   drawHurtFlash();
 }
 
@@ -1241,17 +1430,28 @@ function update() {
   // not a game rule), so it counts down before the "playing only" check.
   if (hurtFlashTicks > 0) hurtFlashTicks--;
   if (gamePhase !== "playing") return; // frozen on start / pause / win / game over
+  // Win sting: the maze is frozen (no moves, no collisions) while the last
+  // crumb sparkles, then the win screen. Popups keep rising.
+  if (winCelebrateTicks > 0) {
+    updateFloatTexts();
+    winCelebrateTicks--;
+    if (winCelebrateTicks === 0) {
+      setPhase("won"); // stops the music first
+      soundWin();
+    }
+    return;
+  }
   updateTimers();
   updateFloatTexts();
+  updateLifeIcons();
   updateMouse(); // mouse first, so cats aim at where it is now
   updateCats();
   checkCollisions(); // may end the game ("lost") before the win check
   // Win check last: a cat touching you on the same tick as your last
   // crumb still counts. Losing your LAST life that tick = game over.
-  if (gamePhase === "playing" && crumbsLeft === 0) {
-    setPhase("won"); // stops the music first
-    soundWin();
-  }
+  // Otherwise start the win sting; update() shows the win screen after it.
+  if (gamePhase === "playing" && crumbsLeft === 0)
+    winCelebrateTicks = WIN_CELEBRATE_TICKS;
 }
 
 let lastTime = null;
