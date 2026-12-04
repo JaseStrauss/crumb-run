@@ -21,6 +21,9 @@ const PALETTE = {
   o: "#c4561a", // dark orange (tabby stripes)
   r: "#8b5a2b", // mouse hole rim (wood brown)
   h: "#000000", // mouse hole inside (pure black)
+  D: "#ffb000", // gold crumb
+  d: "#a86f00", // gold crumb shadow
+  L: "#fff3a0", // gold crumb shine
 };
 
 const SPRITES = {
@@ -156,6 +159,22 @@ const SPRITES = {
     ".rrhhhhhhrr.",
     "..rrhhhhrr..",
     "...rrrrrr...",
+    "............",
+    "............",
+  ],
+
+  // Gold crumb: bigger than a crumb, outlined, with a shine and a sparkle.
+  goldCrumb: [
+    "..........W.",
+    ".........WWW",
+    "....KKKK..W.",
+    "...KLLDDK...",
+    "..KLWDDDDK..",
+    "..KLDDDDdK..",
+    "..KDDDDddK..",
+    "..KDDDdddK..",
+    "...KDdddK...",
+    "....KKKK....",
     "............",
     "............",
   ],

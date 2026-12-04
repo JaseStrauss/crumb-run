@@ -14,6 +14,7 @@ const TICK_MS = 1000 / TICKS_PER_SEC;
 const MOUSE_SPEED = 4; // tiles per second
 const MOUSE_STEP = (MOUSE_SPEED * TILE) / TICKS_PER_SEC; // pixels per tick (1.6)
 const CRUMB_POINTS = 10;
+const GOLD_CRUMB_POINTS = 50; // rare "*" tiles; Cheese Rush multiplies this too
 const ALLOW_REVERSE = true; // true = mouse can turn around mid-path
 const WALK_FRAME_TICKS = 8; // swap walk frame every 8 ticks
 const CHEATS_ON = false; // C key = eat all crumbs (set false before sharing!)
@@ -78,6 +79,7 @@ const FLASH_TICKS = 9; // scared cat flash (~150 ms)
 //  Maze map (15 x 15)
 // ---------------------------------------------------------------------
 //  #  wall          .  crumb        O  big cheese
+//  *  gold crumb (+50, counts toward the win like a crumb)
 //  (space) empty    S  mouse start  1 / 2  cat starts
 //  a / b  mouse hole pair (also c / d, e / f for more pairs)
 const MAZE_MAP = [
@@ -86,15 +88,15 @@ const MAZE_MAP = [
   "#.###.#.#.###.#",
   "#.............#",
   "#.##.## ##.##.#",
-  "#....#   #....#",
+  "#.*..#   #..*.#",
   "##.#.#1 2#.#.##",
   "#a...#####...b#",
-  "#.##.......##.#",
+  "#.##...*...##.#",
   "#....#.#.#....#",
   "#.##.#.S.#.##.#",
   "#.............#",
   "#.###.###.###.#",
-  "#O.....#.....O#",
+  "#O.*...#...*.O#",
   "###############",
 ];
 
@@ -154,7 +156,7 @@ function loadMaze() {
         if (holes[ch]) console.warn(`Maze has more than one "${ch}" hole`);
         holes[ch] = { col, row };
       }
-      if (ch === ".") crumbsLeft++;
+      if (ch === "." || ch === "*") crumbsLeft++;
       cells.push(ch);
     }
     grid.push(cells);
@@ -213,6 +215,10 @@ function eatAt(col, row) {
     grid[row][col] = " ";
     crumbsLeft--;
     scoreCrumb(col, row);
+  } else if (grid[row][col] === "*") {
+    grid[row][col] = " ";
+    crumbsLeft--;
+    scoreCrumb(col, row, GOLD_CRUMB_POINTS, "#ffb000");
   } else if (grid[row][col] === "O") {
     grid[row][col] = " ";
     startScared();
@@ -223,17 +229,17 @@ function eatAt(col, row) {
 
 // Points for one crumb, with Cheese Rush: still inside the combo window
 // from the last crumb -> multiplier +1 (up to COMBO_MAX), else back to x1.
-// Every crumb reopens the window.
-function scoreCrumb(col, row) {
+// Every crumb reopens the window. Gold crumbs pass a bigger base and color.
+function scoreCrumb(col, row, basePoints = CRUMB_POINTS, color = "#ffd93d") {
   comboMultiplier = comboTicks > 0 ? Math.min(comboMultiplier + 1, COMBO_MAX) : 1;
   comboTicks = COMBO_WINDOW_TICKS;
   maxComboThisRun = Math.max(maxComboThisRun, comboMultiplier); // remember the peak
-  const points = CRUMB_POINTS * comboMultiplier;
+  const points = basePoints * comboMultiplier;
   score += points;
   updateHud();
   soundCrumb();
   const label = comboMultiplier > 1 ? "+" + points + " x" + comboMultiplier : "+" + points;
-  addFloatText(centerX(col), centerY(row), label, "#ffd93d");
+  addFloatText(centerX(col), centerY(row), label, color);
 }
 
 function resetCombo() {
@@ -972,11 +978,12 @@ window.addEventListener("keydown", (event) => {
   if (CHEATS_ON && (event.key === "c" || event.key === "C")) {
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
-        if (grid[row][col] === ".") {
-          // not eatAt(): 100+ beeps at once would be LOUD. Flat 10 each:
-          // the cheat does not simulate Cheese Rush.
+        const ch = grid[row][col];
+        if (ch === "." || ch === "*") {
+          // not eatAt(): 100+ beeps at once would be LOUD. Flat 10 per
+          // crumb, flat 50 per gold: the cheat does not simulate Cheese Rush.
           grid[row][col] = " ";
-          score += CRUMB_POINTS;
+          score += ch === "*" ? GOLD_CRUMB_POINTS : CRUMB_POINTS;
           crumbsLeft--;
         }
       }
@@ -1026,6 +1033,7 @@ function drawMaze() {
       const ch = grid[row][col];
       if (ch === "#") drawSprite(ctx, "wall", x, y);
       else if (ch === ".") drawSprite(ctx, "crumb", x, y);
+      else if (ch === "*") drawSprite(ctx, "goldCrumb", x, y);
       else if (ch === "O") drawSprite(ctx, "bigCheese", x, y);
       else if (HOLE_PARTNER[ch]) drawSprite(ctx, "mouseHole", x, y);
     }

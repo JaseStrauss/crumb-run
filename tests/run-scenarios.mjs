@@ -404,5 +404,21 @@ check(!elements["overlay-text"].textContent.includes("Best Rush"), "no Best Rush
 ticks(game("GAME_OVER_FLASH_TICKS"));
 check(game("hurtFlashTicks") === 0, "game-over flash still fades behind the end screen");
 
+// Gold crumbs ("*"): +50 base, same Rush rules, count toward the win
+game("restartGame();");
+press("x");
+game("cats.forEach((c) => (c.penTicks = 1e9));");
+check(game("crumbsLeft === 103 && grid.flat().filter((ch) => ch === '*').length === 5 && grid[5][2] === '*'"),
+  "5 gold crumbs in the maze, counted in crumbsLeft");
+game("score = 0; floatTexts = []; eatAt(2, 5);");
+check(game("score === 50 && crumbsLeft === 102 && grid[5][2] === ' ' && scaredTicks === 0")
+  && game("floatTexts.map((ft) => ft.text).join()") === "+50",
+  "gold crumb alone: +50, tile cleared, crumbsLeft -1, no power");
+ticks(game("COMBO_WINDOW_TICKS") + 1);
+game("score = 0; floatTexts = []; eatAt(1, 5); grid[5][2] = '*'; eatAt(2, 5);");
+check(game("score === 110 && comboMultiplier === 2")
+  && game("floatTexts.map((ft) => ft.text).join()") === "+10,+100 x2",
+  "gold crumb in a rush: x2 gives +100");
+
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) FAILED.`);
 process.exit(failures === 0 ? 0 : 1);
