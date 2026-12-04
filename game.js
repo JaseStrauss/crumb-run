@@ -619,6 +619,15 @@ const overlayTitleEl = document.getElementById("overlay-title");
 const overlayTextEl = document.getElementById("overlay-text");
 const overlayHintEl = document.getElementById("overlay-hint");
 const playAgainBtn = document.getElementById("play-again");
+const introEl = document.getElementById("intro");
+
+// Start-screen tip icons reuse the real sprites, so they always match the maze.
+[["icon-crumb", "goldCrumb"], ["icon-hole", "mouseHole"], ["icon-cheese", "bigCheese"]].forEach(
+  ([id, sprite]) => {
+    const img = SPRITE_IMAGES[sprite];
+    if (img && img.toDataURL) document.getElementById(id).src = img.toDataURL();
+  }
+);
 
 function setPhase(phase) {
   const previousPhase = gamePhase;
@@ -642,16 +651,15 @@ function setPhase(phase) {
   }
   overlayEl.classList.remove("hidden");
 
-  if (phase === "ready") {
-    overlayTitleEl.textContent = "Ready?"; // page title above already says "Crumb Run"
-    overlayTextEl.textContent =
-      "Eat every crumb. Dodge the cats!\n" +
-      "Big cheese makes cats scared - catch them for 200.\n" +
-      "Dark holes warp you to the paired hole.\n" +
-      "Chain crumbs fast for a score multiplier.\n" +
-      "Move: arrow keys or WASD\n" +
-      "Pause: P   Mute: M";
-    overlayHintEl.textContent = "Press any key to start";
+  // The start screen uses its own laid-out #intro block (see index.html);
+  // the other screens use the plain text + hint lines.
+  const isReady = phase === "ready";
+  introEl.classList[isReady ? "remove" : "add"]("hidden");
+  overlayTextEl.classList[isReady ? "add" : "remove"]("hidden");
+  overlayHintEl.classList[isReady ? "add" : "remove"]("hidden");
+
+  if (isReady) {
+    overlayTitleEl.textContent = "TONIGHT'S HEIST"; // page title above already says "Crumb Run"
     playAgainBtn.classList.add("hidden");
   } else if (phase === "paused") {
     overlayTitleEl.textContent = "Paused";

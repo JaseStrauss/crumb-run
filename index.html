@@ -27,6 +27,32 @@
     <div id="overlay">
       <div id="panel">
         <h2 id="overlay-title"></h2>
+
+        <!-- Start screen only. game.js shows/hides it and fills the icons. -->
+        <div id="intro" class="hidden">
+          <p class="intro-tagline">Raid the pantry. Dodge the cats.</p>
+
+          <section class="intro-section">
+            <h3>Goal</h3>
+            <p>Clear every crumb and gold bite.</p>
+          </section>
+
+          <section class="intro-section">
+            <h3>Controls</h3>
+            <p>Move: Arrows or WASD</p>
+            <p>Pause: P · Mute: M</p>
+          </section>
+
+          <section class="intro-section">
+            <h3>Tips</h3>
+            <p class="intro-tip"><img id="icon-crumb" alt="">Chain crumbs within 1 s for x2-x5</p>
+            <p class="intro-tip"><img id="icon-hole" alt="">Mouse holes: cats can't follow</p>
+            <p class="intro-tip"><img id="icon-cheese" alt="">Stinky cheese flips the chase</p>
+          </section>
+
+          <p class="intro-start">Press any key to start</p>
+        </div>
+
         <p id="overlay-text"></p>
         <button id="play-again" type="button">Play again</button>
         <p id="overlay-hint"></p>
