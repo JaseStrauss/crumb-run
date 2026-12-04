@@ -118,6 +118,9 @@ game(`function put(o, col, row) { o.col = col; o.row = row; o.x = centerX(col); 
 const overlayShown = () => !elements.overlay.classes.has("hidden");
 
 // ---- Scenarios -------------------------------------------------------
+// Crumbs + gold crumbs in MAZE_MAP (the win count).
+const TOTAL_CRUMBS = game("MAZE_MAP.join('').split('').filter((ch) => ch === '.' || ch === '*').length");
+check(TOTAL_CRUMBS === 100, "maze has 100 crumbs + gold crumbs");
 check(game("CHEATS_ON") === false, "CHEATS_ON is false (share build)");
 
 check(game("gamePhase") === "ready" && overlayShown(), "boots to start screen");
@@ -206,7 +209,7 @@ check(game("bestScore") === 210 && sandbox.localStorage.store.get("crumbRunBest"
 press("ArrowUp");
 check(game("mouse.nextDir") !== "up", "arrows ignored on end screen");
 press("Enter");
-check(game("gamePhase") === "ready" && game("lives") === 3 && game("score") === 0 && game("crumbsLeft") === 103,
+check(game("gamePhase") === "ready" && game("lives") === 3 && game("score") === 0 && game("crumbsLeft") === TOTAL_CRUMBS,
   "play again resets everything and shows start screen");
 check(timers.size === 0, "no music on the start screen after play again");
 check(elements.best.textContent === 210 && game("floatTexts.length") === 0,
@@ -216,9 +219,9 @@ check(elements.best.textContent === 210 && game("floatTexts.length") === 0,
 press("x");
 game(`
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c] === ".") grid[r][c] = " ";
-  grid[10][6] = "."; crumbsLeft = 1; lives = 1;
-  put(mouse, 7, 10); mouse.dir = "left"; mouse.x = centerX(6) + 1;  // 1 px from the last crumb
-  put(cats[0], 6, 10); cats[0].leavingPen = false; cats[0].dir = null;
+  grid[7][5] = "."; crumbsLeft = 1; lives = 1;
+  put(mouse, 6, 7); mouse.dir = "left"; mouse.x = centerX(5) + 1;  // 1 px from the last crumb
+  put(cats[0], 5, 7); cats[0].leavingPen = false; cats[0].dir = null;
   cats[1].penTicks = 9999;
 `);
 ticks(1);
@@ -228,8 +231,8 @@ press("r");
 press("x");
 game(`
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c] === ".") grid[r][c] = " ";
-  grid[10][6] = "."; crumbsLeft = 1;
-  put(mouse, 7, 10); mouse.dir = "left"; mouse.x = centerX(6) + 1;
+  grid[7][5] = "."; crumbsLeft = 1;
+  put(mouse, 6, 7); mouse.dir = "left"; mouse.x = centerX(5) + 1;
   cats.forEach((c) => (c.penTicks = 9999));
 `);
 ticks(1);
@@ -270,43 +273,43 @@ check(game(`
   result === null && cat.x === centerX(1) && cat.y === centerY(1);
 `), "boxed-in cat gets no direction and stands still (no crash)");
 
-// Mouse holes (a / b pair at (1,7) and (13,7)).
+// Mouse holes (a / b pair at (1,3) and (13,11)).
 game("restartGame();"); // fresh game (R only works on end screens)
 press("x"); // start playing
 game("cats.forEach((c) => (c.penTicks = 1e9));"); // park the cats in the box
-check(game("holes.a.col === 1 && holes.a.row === 7 && holes.b.col === 13 && holes.b.row === 7")
-  && game("!isWall(1, 7) && !isWall(13, 7) && crumbsLeft === 103"),
+check(game("holes.a.col === 1 && holes.a.row === 3 && holes.b.col === 13 && holes.b.row === 11")
+  && game(`!isWall(1, 3) && !isWall(13, 11) && crumbsLeft === ${TOTAL_CRUMBS}`),
   "hole pair parsed: floor, not wall, not a crumb");
 
 tonesBefore = tones.length;
-game("put(mouse, 2, 7); mouse.dir = 'left'; mouse.nextDir = 'left'; floatTexts = [];");
+game("put(mouse, 2, 3); mouse.dir = 'left'; mouse.nextDir = 'left'; floatTexts = [];");
 game("for (let i = 0; i < 30 && mouse.col < 12; i++) update();");
-check(game("mouse.col === 13 && mouse.row === 7 && holeGraceTicks > 0 && invincibleTicks > 0")
+check(game("mouse.col === 13 && mouse.row === 11 && holeGraceTicks > 0 && invincibleTicks > 0")
   && tones.length > tonesBefore && game("floatTexts.some((ft) => ft.text === 'WHOOSH')"),
   "walking into hole a pops out at b (grace, short safety, whoosh)");
 
 ticks(90);
-check(game("mouse.col === 10 && mouse.row === 7"),
-  "after the jump the mouse keeps going left from b (no bounce back to a)");
+check(game("mouse.col === 13 && mouse.row === 11"),
+  "after the jump the mouse stops on b (wall to its left), no bounce back to a");
 
-game("mouse.nextDir = 'right';");
+game("put(mouse, 13, 12); mouse.dir = 'up'; mouse.nextDir = 'up';");
+ticks(40); // 1 tile up into b, then out of a and on up the left column
+check(game("mouse.col === 1 && mouse.row === 2 && mouse.dir === 'up'"),
+  "walking up into b pops out at a and keeps going up");
+
+game("put(mouse, 1, 3); mouse.dir = null; mouse.nextDir = null; holeGraceTicks = 0;");
 ticks(120);
-check(game("mouse.col === 4 && mouse.row === 7 && mouse.dir === 'right'"),
-  "walking right into b pops out at a and keeps going right");
+check(game("mouse.col === 1 && mouse.row === 3"), "standing on a hole never teleports");
 
-game("put(mouse, 1, 7); mouse.dir = null; mouse.nextDir = null; holeGraceTicks = 0;");
-ticks(120);
-check(game("mouse.col === 1 && mouse.row === 7"), "standing on a hole never teleports");
-
-game("put(mouse, 2, 7); mouse.dir = 'left'; mouse.nextDir = 'left'; holeGraceTicks = 999;");
+game("put(mouse, 2, 3); mouse.dir = 'left'; mouse.nextDir = 'left'; holeGraceTicks = 999;");
 ticks(30);
-check(game("mouse.col === 1 && mouse.row === 7"), "during grace a hole does nothing");
+check(game("mouse.col === 1 && mouse.row === 3"), "during grace a hole does nothing");
 
 check(game(`(() => {
   const cat = cats[0];
   cat.penTicks = 0; cat.scared = false; cat.leavingPen = false;
-  put(cat, 2, 7); cat.dir = "left";
-  put(mouse, 1, 8);                    // mouse just below hole a, so the cat heads there
+  put(cat, 2, 3); cat.dir = "left";
+  put(mouse, 1, 2);                    // mouse just above hole a, so the cat heads there
   let jumped = false, prev = cat.col;
   for (let i = 0; i < 60; i++) {
     updateCat(cat);
@@ -320,13 +323,13 @@ check(game(`(() => {
 game("restartGame();"); // fresh game (R only works on end screens)
 press("x"); // start playing; the mouse stands still until steered
 game("cats.forEach((c) => (c.penTicks = 1e9));"); // park the cats
-game("score = 0; floatTexts = []; grid[3][1] = '.'; grid[3][2] = '.'; eatAt(1, 3); eatAt(2, 3);");
+game("score = 0; floatTexts = []; grid[1][6] = '.'; grid[1][7] = '.'; eatAt(6, 1); eatAt(7, 1);");
 check(game("score") === 30 && game("comboMultiplier") === 2
   && game("floatTexts.map((ft) => ft.text).join()") === "+10,+20 x2"
   && elements.rush.textContent === "Rush: x2",
   "two quick crumbs: x1 then x2, 10 + 20 = 30, popup '+20 x2', HUD 'Rush: x2'");
 
-game("for (let c = 1; c <= 6; c++) { grid[1][c] = '.'; eatAt(c, 1); }");
+game("for (let c = 2; c <= 7; c++) { grid[13][c] = '.'; eatAt(c, 13); }");
 check(game("comboMultiplier") === 5, "multiplier caps at x5");
 
 ticks(game("COMBO_WINDOW_TICKS") - 1);
@@ -334,13 +337,13 @@ check(game("comboMultiplier") === 5, "still x5 just before the window ends");
 ticks(1);
 check(game("comboMultiplier") === 1 && elements.rush.textContent === "", "window runs out: back to x1, HUD hidden");
 
-game("score = 0; grid[3][3] = '.'; grid[3][4] = '.'; eatAt(3, 3);");
+game("score = 0; grid[1][8] = '.'; grid[1][9] = '.'; eatAt(8, 1);");
 ticks(game("COMBO_WINDOW_TICKS") + 1);
-game("eatAt(4, 3);");
+game("eatAt(9, 1);");
 check(game("score") === 20 && game("comboMultiplier") === 1, "slow crumbs stay at x1 (10 + 10)");
 
-game("grid[3][5] = '.'; eatAt(5, 3); startScared(); put(mouse, 2, 7); mouse.dir = 'left'; holeGraceTicks = 0;");
-game("put(mouse, 1, 7); tryTeleportHole(); put(mouse, 7, 10); mouse.dir = null; mouse.nextDir = null;");
+game("grid[1][10] = '.'; eatAt(10, 1); startScared(); put(mouse, 2, 3); mouse.dir = 'left'; holeGraceTicks = 0;");
+game("put(mouse, 1, 3); tryTeleportHole(); put(mouse, mouseStart.col, mouseStart.row); mouse.dir = null; mouse.nextDir = null;");
 check(game("comboMultiplier") === 2, "big cheese and hole jump do not change the combo");
 const comboTicksBefore = game("comboTicks");
 press("p");
@@ -351,7 +354,7 @@ check(game("comboTicks") === comboTicksBefore && game("comboMultiplier") === 2, 
 game("loseLife();");
 check(game("comboMultiplier") === 1 && game("comboTicks") === 0, "losing a life resets the combo");
 
-game("grid[3][6] = '.'; grid[3][7] = '.'; eatAt(6, 3); eatAt(7, 3);");
+game("grid[1][11] = '.'; grid[1][12] = '.'; eatAt(11, 1); eatAt(12, 1);");
 press("p");
 check(elements.rush.textContent === "Rush: x2", "rush still shown while paused");
 press("p");
@@ -360,14 +363,14 @@ check(game("comboMultiplier") === 1 && game("comboTicks") === 0 && elements.rush
   "play again resets the combo");
 
 press("x");
-game("cats.forEach((c) => (c.penTicks = 1e9)); score = 0; put(mouse, 1, 11); mouse.dir = 'right'; mouse.nextDir = 'right';");
-ticks(60); // about 4 tiles of real walking along a row full of crumbs
+game("cats.forEach((c) => (c.penTicks = 1e9)); score = 0; put(mouse, 4, 7); mouse.dir = 'right'; mouse.nextDir = 'right';");
+ticks(61); // 4 tiles of real walking along row 7 (crumbs at cols 5-8); +1 tick for float rounding
 check(game("comboMultiplier") >= 4 && game("score") === game("[1,2,3,4,5].slice(0, comboMultiplier).reduce((s, m) => s + 10 * m, 0)"),
   "walking a crumb row builds the rush (10, 20, 30, 40...)");
 
 game("mouse.nextDir = 'left';"); // turn back over the 4 tiles we just emptied
 ticks(70);
-check(game("comboMultiplier") === 1 && game("mouse.col") === 1,
+check(game("comboMultiplier") === 1 && game("mouse.col") === 4,
   "backtracking over 4 empty tiles (~1 s) breaks the rush");
 
 // Hit flash and peak Rush on the end screens
@@ -376,7 +379,7 @@ press("x");
 game("cats.forEach((c) => (c.penTicks = 1e9));");
 check(game("hurtFlashTicks === 0 && maxComboThisRun === 1"), "new run: no flash, peak Rush x1");
 
-game("for (let c = 1; c <= 3; c++) { grid[3][c] = '.'; eatAt(c, 3); }");
+game("for (let c = 6; c <= 8; c++) { grid[1][c] = '.'; eatAt(c, 1); }");
 ticks(game("COMBO_WINDOW_TICKS") + 1);
 check(game("maxComboThisRun === 3 && comboMultiplier === 1"), "peak Rush remembers x3 after the rush ends");
 
@@ -408,14 +411,14 @@ check(game("hurtFlashTicks") === 0, "game-over flash still fades behind the end 
 game("restartGame();");
 press("x");
 game("cats.forEach((c) => (c.penTicks = 1e9));");
-check(game("crumbsLeft === 103 && grid.flat().filter((ch) => ch === '*').length === 5 && grid[5][2] === '*'"),
+check(game(`crumbsLeft === ${TOTAL_CRUMBS} && grid.flat().filter((ch) => ch === '*').length === 5 && grid[5][5] === '*'`),
   "5 gold crumbs in the maze, counted in crumbsLeft");
-game("score = 0; floatTexts = []; eatAt(2, 5);");
-check(game("score === 50 && crumbsLeft === 102 && grid[5][2] === ' ' && scaredTicks === 0")
+game("score = 0; floatTexts = []; eatAt(5, 5);");
+check(game(`score === 50 && crumbsLeft === ${TOTAL_CRUMBS - 1} && grid[5][5] === ' ' && scaredTicks === 0`)
   && game("floatTexts.map((ft) => ft.text).join()") === "+50",
   "gold crumb alone: +50, tile cleared, crumbsLeft -1, no power");
 ticks(game("COMBO_WINDOW_TICKS") + 1);
-game("score = 0; floatTexts = []; eatAt(1, 5); grid[5][2] = '*'; eatAt(2, 5);");
+game("score = 0; floatTexts = []; eatAt(6, 5); grid[5][5] = '*'; eatAt(5, 5);");
 check(game("score === 110 && comboMultiplier === 2")
   && game("floatTexts.map((ft) => ft.text).join()") === "+10,+100 x2",
   "gold crumb in a rush: x2 gives +100");

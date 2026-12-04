@@ -17,8 +17,8 @@ Double-click `index.html` (or open it in any modern browser). That's it. It work
 | **Gold crumbs** | Five rare shiny gold crumbs are hidden around the maze. +50 each (gold popup), and Cheese Rush multiplies them too (x2 gives `+100 x2`). They count as crumbs, so you need them to win. |
 | **Cheese Rush** | Eat the next crumb within 1 s and the multiplier goes up: x2, x3, up to x5 (so a crumb can be worth 20, 30, 40, 50). The HUD shows `Rush: x3` and the popup shows `+30 x3`. Wait too long or get caught and it drops back to x1. |
 | **Cats** | Two cats: a striped ginger tabby (chases harder) and a round-eared cat with a grey belly (wanders more). Touching one costs a life. You start with 3. Everyone goes back to their start spots and you blink for 2.5 s (safe). |
-| **Big cheese** | One in each corner. Cats turn blue, flash and slow down for 6 s. Touch a blue cat for **+200**. It goes back to the box for 2 s, then comes out again. The HUD shows `Power: Ns` while it lasts. |
-| **Mouse holes** | The two dark holes on the left and right of the middle row are a pair. Walk into one and you pop out of the other, still moving the same way. You blink for a moment (about 0.4 s of safety). Cats walk over holes but can't use them. |
+| **Big cheese** | Four of them: three in corners, one in a side pocket at the bottom. Cats turn blue, flash and slow down for 6 s. Touch a blue cat for **+200**. It goes back to the box for 2 s, then comes out again. The HUD shows `Power: Ns` while it lasts. |
+| **Mouse holes** | The two dark holes are a pair: one at the end of the long top-left corridor, one at the bottom right. Walk into one and you pop out of the other, still moving the same way. You blink for a moment (about 0.4 s of safety). Cats walk over holes but can't use them. |
 | **Game over** | At 0 lives. Getting caught makes the screen flash red briefly (a bit longer on game over). The win and game-over screens show your **Best Rush** this game (left out if you never got past x1). |
 | **Play again** | Click the button, or press R, Enter or Space. You go back to the start screen. |
 | **Pause** | Press P during play to pause, P again to continue. Does nothing on the start, win or game-over screens. |
@@ -41,7 +41,7 @@ Sound: a start jingle and a quiet looping bass line play during the game (all ma
 
 Open `sprites.js`. Each sprite is 12 strings of 12 characters, one character per pixel. `PALETTE` maps letters to colors, and `.` means transparent. Change letters, save, refresh. If a row has the wrong length, the browser console shows a warning.
 
-The maze is `MAZE_MAP` near the top of `game.js` (15 x 15): `#` wall, `.` crumb, `*` gold crumb, `O` big cheese, `S` mouse start, `1` / `2` cat starts, `a` / `b` mouse hole pair (`c` / `d` and `e` / `f` work too). Each hole letter must appear exactly once with its partner; the console warns if not. If you move the cat box, also update `PEN_EXIT` and `PEN_DOOR`.
+The maze is `MAZE_MAP` near the top of `game.js` (15 x 15): `#` wall, `.` crumb, `*` gold crumb, `O` big cheese, `S` mouse start, `1` / `2` cat starts, `a` / `b` mouse hole pair (`c` / `d` and `e` / `f` work too). Each hole letter must appear exactly once with its partner; the console warns if not. If you move the cat box, also update `PEN_EXIT` and `PEN_DOOR`. The layout is intentionally asymmetric (cat box off to the right with a side door, a long dead-end arm in the top left, 95 crumbs + 5 gold = 100 to win) so it does not read as a classic arcade maze.
 
 ## Dev notes
 
@@ -72,7 +72,7 @@ This loads the real `sprites.js` and `game.js` with a fake page and checks: star
 2. Eat crumbs: +10 each with a short beep. Keep eating along a row: `Rush: x2`, `x3`... appears, popups show `+20 x2`, `+30 x3`, and the beep climbs in pitch. Stop for about 1 s (or walk back over empty tiles) and Rush disappears. Eat one of the 5 gold crumbs (bigger, shiny, with a sparkle): a gold `+50` pops up (`+100 x2` mid-rush).
 3. Let a cat catch you: lives go down, positions reset, the mouse blinks.
 4. Eat a big cheese: cats turn blue and flash, and `Power: 6s` counts down in the HUD. Catch one for a floating +200; it returns to the box and comes out orange about 2 s later.
-5. Walk into a dark hole at the left or right end of the middle row: you hear a whoosh, see WHOOSH, and pop out of the other hole still moving the same way. Try both directions.
+5. Walk left into the dark hole at the end of the long top-left corridor (or up into the one low on the right edge): you hear a whoosh, see WHOOSH, and pop out of the other hole still moving the same way. Try both directions.
 6. Press P: everything freezes, a Paused panel shows and the music stops. P again continues.
 7. Lose all lives: Game over screen with your score (and "New best score!" on a record). Refresh: `Best` still shows it. Play again goes back to the start screen with everything reset.
 8. Win: eat every crumb (or temporarily set `CHEATS_ON = true` and press C). The You win! screen shows.

@@ -33,8 +33,8 @@ const DIR_ORDER = ["up", "left", "down", "right"]; // fixed order for ties
 const CAT_SPEED = 3.5; // tiles per second
 const CAT_STEP = (CAT_SPEED * TILE) / TICKS_PER_SEC; // pixels per tick (1.4)
 const CAT_RANDOM_CHANCE = [0.15, 0.35]; // cat 1 = bolder, cat 2 = more random
-const PEN_EXIT = { col: 7, row: 3 }; // tile just outside the cat box door
-const PEN_DOOR = { col: 7, row: 4 }; // the gap itself (one-way: out only)
+const PEN_EXIT = { col: 8, row: 9 }; // tile just outside the cat box door
+const PEN_DOOR = { col: 9, row: 9 }; // the gap itself (one-way: out only)
 
 // Lives, power-ups, timers (timers count game ticks: 60 ticks = 1 second)
 const START_LIVES = 3;
@@ -84,19 +84,19 @@ const FLASH_TICKS = 9; // scared cat flash (~150 ms)
 //  a / b  mouse hole pair (also c / d, e / f for more pairs)
 const MAZE_MAP = [
   "###############",
-  "#O...........O#",
-  "#.###.#.#.###.#",
-  "#.............#",
-  "#.##.## ##.##.#",
-  "#.*..#   #..*.#",
-  "##.#.#1 2#.#.##",
-  "#a...#####...b#",
-  "#.##...*...##.#",
-  "#....#.#.#....#",
-  "#.##.#.S.#.##.#",
-  "#.............#",
-  "#.###.###.###.#",
-  "#O.*...#...*.O#",
+  "#O...#.......O#",
+  "#.##.#.###.#.##",
+  "#a......*#....#",
+  "###.###.##.##.#",
+  "#...#*.....#..#",
+  "#.###.####.#.##",
+  "#...S....#....#",
+  "#.#.##.#.####.#",
+  "#*..#.... 12#.#",
+  "#.#.#.##.####.#",
+  "#.#...#O....#b#",
+  "#.#.#.#.###...#",
+  "#O......*...#*#",
   "###############",
 ];
 
@@ -118,7 +118,7 @@ let invincibleTicks = 0; // >0: cats can't hurt the mouse (it blinks)
 let scaredTicks = 0; // >0: big cheese power is active
 
 let floatTexts = []; // [{ x, y, text, ticks, color }]
-let holes = {}; // hole letter -> { col, row }, e.g. holes.a = { col: 1, row: 7 }
+let holes = {}; // hole letter -> { col, row }, e.g. holes.a = { col: 1, row: 3 }
 let holeGraceTicks = 0; // >0: just used a hole, can't use another yet
 let comboMultiplier = 1; // crumb points are multiplied by this
 let comboTicks = 0; // >0: combo window still open
