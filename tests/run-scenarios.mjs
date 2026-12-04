@@ -211,8 +211,9 @@ game("invincibleTicks = 0; put(cats[0], mouse.col, mouse.row); cats[0].penTicks 
 ticks(1);
 game("invincibleTicks = 0; put(cats[0], mouse.col, mouse.row);");
 ticks(1);
-check(game("gamePhase") === "lost" && elements["overlay-title"].textContent === "Game over",
-  "0 lives shows Game over");
+check(game("gamePhase") === "lost" && game("LOSE_TITLES").includes(elements["overlay-title"].textContent)
+  && elements["overlay-text"].textContent.startsWith("Final score:"),
+  "0 lives shows a lose headline, no map name");
 check(elements["life-0"].classes.has("poof") && [0, 1, 2].every((i) => elements["life-" + i].classes.has("lost"))
   && elements.lives.attributes["aria-label"] === "Lives: 0", "last life icon poofs on game over");
 check(timers.size === 0 && game("musicBus") === null, "game over stops the music loop");
@@ -266,8 +267,10 @@ press("p");
 ticks(game("WIN_CELEBRATE_TICKS") - 2);
 check(game("gamePhase") === "playing" && game("winCelebrateTicks") === 1, "sparkle still running one tick before the end");
 ticks(1);
-check(game("gamePhase") === "won" && elements["overlay-title"].textContent === "You win!",
-  "eating the last crumb safely = win (after the sparkle)");
+check(game("gamePhase") === "won" && game("WIN_TITLES").includes(elements["overlay-title"].textContent),
+  "eating the last crumb safely = win headline (after the sparkle)");
+check(elements["overlay-text"].textContent.startsWith("Pantry secured\nFinal score:"),
+  "win screen reveals the map: 'Pantry secured' above the score");
 check(timers.size === 0 && game("musicBus") === null, "win stops the music loop");
 check(game("bestScore") === 210 && !elements["overlay-text"].textContent.includes("New best"),
   "lower score does not replace the best");
@@ -574,6 +577,9 @@ check(game("isCatAdjacentToMouse(alertCat)") === false, "alert: cat leaving the 
 check(game("['catAAlert', 'catBAlert'].every((n) => SPRITES[n].length === 12 && SPRITES[n].every((r) => r.length === 12 && [...r].every((ch) => ch === '.' || ch in PALETTE)))"),
   "alert sprites are 12x12 with known palette letters");
 game("restartGame();");
+
+check(game("WIN_TITLES.length >= 5 && LOSE_TITLES.length >= 5 && !WIN_TITLES.some((t) => LOSE_TITLES.includes(t))"),
+  "end-screen headline pools: 5+ each, no line in both");
 
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) FAILED.`);
 process.exit(failures === 0 ? 0 : 1);
