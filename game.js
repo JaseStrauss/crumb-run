@@ -203,6 +203,7 @@ let levelIndex = 0; // which LEVELS entry is loaded (picked at random)
 // A random map that is not the current one, so "New map" always changes the layout.
 function pickRandomLevel() {
   const others = LEVELS.map((_, i) => i).filter((i) => i !== levelIndex);
+  if (others.length === 0) return levelIndex; // only one map: New map stays on it
   return others[Math.floor(Math.random() * others.length)];
 }
 
