@@ -86,6 +86,21 @@ const SPRITES = {
     "..KOKKKKOK..",
     "..K......K..",
   ],
+  // Alert: mouse is one tile away - ears perk up, eyes go wide.
+  catAAlert: [
+    ".K........K.",
+    ".KOK....KOK.",
+    ".KOOK..KOOK.",
+    ".KOOOKKOOOK.",
+    ".KOoOoOoOOK.",
+    ".KWWKOOKWWK.",
+    ".KOOOPPOOOK.",
+    "..KOOOOOOK..",
+    ".KOoOOOOoOK.",
+    ".KOOoOOoOOK.",
+    ".KOKKOOKKOK.",
+    "..K..KK..K..",
+  ],
 
   // Cat B: round pink ears, white muzzle, grey belly. (2 walk frames)
   catB1: [
@@ -115,6 +130,21 @@ const SPRITES = {
     ".KOOGGGGOOK.",
     "..KOKKKKOK..",
     "..K......K..",
+  ],
+  // Alert: ears perk up one row, eyes go wide.
+  catBAlert: [
+    "............",
+    ".KK......KK.",
+    ".KPK....KPK.",
+    ".KPOKKKKOPK.",
+    ".KOOOOOOOOK.",
+    ".KWWKOOKWWK.",
+    ".KOOWPPWOOK.",
+    "..KOWWWWOK..",
+    ".KOOGGGGOOK.",
+    ".KOOGGGGOOK.",
+    ".KOKKOOKKOK.",
+    "..K..KK..K..",
   ],
 
   scaredCat: [
