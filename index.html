@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Crumb Run</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Crumb Run</h1>
+
+  <!-- HUD = "heads-up display": the score/lives bar above the game -->
+  <div id="hud">
+    <span>Score: <span id="score">0</span></span>
+    <span>Lives: <span id="lives">3</span></span>
+  </div>
+
+  <div id="stage">
+    <!-- The game is drawn here. 360x360 = 15 tiles x 24 px -->
+    <canvas id="game" width="360" height="360"></canvas>
+
+    <!-- Start / win / game-over panel, sits on top of the canvas.
+         game.js fills in the text and shows/hides it. -->
+    <div id="overlay">
+      <div id="panel">
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-text"></p>
+        <button id="play-again" type="button">Play again</button>
+        <p id="overlay-hint"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order matters: sprites first, then the game that uses them -->
+  <script src="sprites.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

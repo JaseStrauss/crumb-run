@@ -1,0 +1,103 @@
+body {
+  margin: 0;
+  background: #12121f;
+  color: #f4f4ff;
+  font-family: "Courier New", monospace;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+h1 {
+  margin: 16px 0 8px;
+  color: #ffd93d;
+  letter-spacing: 2px;
+}
+
+#hud {
+  width: 720px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 20px;
+  margin-bottom: 8px;
+}
+
+/* Canvas is 360x360 inside, shown 2x bigger. "pixelated" keeps pixel art sharp. */
+#game {
+  width: 720px;
+  height: 720px;
+  background: #0b0b16;
+  image-rendering: pixelated;
+  border: 3px solid #4b5bd6;
+  display: block;
+}
+
+/* ---- Start / win / game-over screens ---- */
+#stage {
+  position: relative; /* lets the overlay sit exactly on top of the canvas */
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11, 11, 22, 0.72); /* dims the maze behind */
+}
+
+#overlay.hidden {
+  display: none;
+}
+
+#panel {
+  background: #1b1b2f;
+  border: 3px solid #ffd93d;
+  padding: 28px 40px;
+  text-align: center;
+  max-width: 460px;
+}
+
+#overlay-title {
+  margin: 0 0 12px;
+  font-size: 40px;
+  color: #ffd93d;
+  letter-spacing: 2px;
+}
+
+#overlay-text {
+  margin: 0 0 18px;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-line; /* "\n" in the text becomes a new line */
+}
+
+#overlay-hint {
+  margin: 14px 0 0;
+  font-size: 16px;
+  color: #c3c3d5;
+  animation: blink 1s steps(1) infinite;
+}
+
+#play-again {
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: bold;
+  padding: 10px 24px;
+  background: #ffd93d;
+  color: #1b1b2f;
+  border: none;
+  cursor: pointer;
+}
+
+#play-again:hover {
+  background: #ff9f43;
+}
+
+#play-again.hidden {
+  display: none;
+}
+
+@keyframes blink {
+  50% { opacity: 0.3; }
+}
