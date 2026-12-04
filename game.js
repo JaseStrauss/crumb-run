@@ -17,7 +17,6 @@ const CRUMB_POINTS = 10;
 const GOLD_CRUMB_POINTS = 50; // rare "*" tiles; Cheese Rush multiplies this too
 const ALLOW_REVERSE = true; // true = mouse can turn around mid-path
 const WALK_FRAME_TICKS = 8; // swap walk frame every 8 ticks
-const CHEATS_ON = false; // C key = eat all crumbs (set false before sharing!)
 
 // Directions: how far one step moves in columns (dx) and rows (dy)
 const DIRS = {
@@ -33,8 +32,7 @@ const DIR_ORDER = ["up", "left", "down", "right"]; // fixed order for ties
 const CAT_SPEED = 3.5; // tiles per second
 const CAT_STEP = (CAT_SPEED * TILE) / TICKS_PER_SEC; // pixels per tick (1.4)
 const CAT_RANDOM_CHANCE = [0.15, 0.35]; // cat 1 = bolder, cat 2 = more random
-const PEN_EXIT = { col: 8, row: 9 }; // tile just outside the cat box door
-const PEN_DOOR = { col: 9, row: 9 }; // the gap itself (one-way: out only)
+// The cat box door and the tile just outside it differ per map: see LEVELS.
 
 // Lives, power-ups, timers (timers count game ticks: 60 ticks = 1 second)
 const START_LIVES = 3;
@@ -76,29 +74,137 @@ const BLINK_TICKS = 6; // mouse blink speed when invincible
 const FLASH_TICKS = 9; // scared cat flash (~150 ms)
 
 // ---------------------------------------------------------------------
-//  Maze map (15 x 15)
+//  Maze maps (15 x 15 each)
 // ---------------------------------------------------------------------
 //  #  wall          .  crumb        O  big cheese
 //  *  gold crumb (+50, counts toward the win like a crumb)
 //  (space) empty    S  mouse start  1 / 2  cat starts
 //  a / b  mouse hole pair (also c / d, e / f for more pairs)
-const MAZE_MAP = [
-  "###############",
-  "#O...#.......O#",
-  "#.##.#.###.#.##",
-  "#a......*#....#",
-  "###.###.##.##.#",
-  "#...#*.....#..#",
-  "#.###.####.#.##",
-  "#...S....#....#",
-  "#.#.##.#.####.#",
-  "#*..#.... 12#.#",
-  "#.#.#.##.####.#",
-  "#.#...#O....#b#",
-  "#.#.#.#.###...#",
-  "#O......*...#*#",
-  "###############",
+//
+// LEVELS: every map has 100 crumbs (. + *, 5 of them gold), 4 big cheese,
+// one hole pair and a cat box. penDoor = the box's gap (one-way: out only),
+// penExit = the open tile just outside it, where cats start chasing.
+// The map is a surprise: page load and "New map" pick one at random, and
+// the name is never shown (it's only for reading the code and the tests).
+const LEVELS = [
+  {
+    name: "Pantry",
+    map: [
+      "###############",
+      "#O...#.......O#",
+      "#.##.#.###.#.##",
+      "#a......*#....#",
+      "###.###.##.##.#",
+      "#...#*.....#..#",
+      "#.###.####.#.##",
+      "#...S....#....#",
+      "#.#.##.#.####.#",
+      "#*..#.... 12#.#",
+      "#.#.#.##.####.#",
+      "#.#...#O....#b#",
+      "#.#.#.#.###...#",
+      "#O......*...#*#",
+      "###############",
+    ],
+    penExit: { col: 8, row: 9 },
+    penDoor: { col: 9, row: 9 },
+  },
+  {
+    name: "Cellar", // cat box at the top, door facing down
+    map: [
+      "###############",
+      "#a....#O.....*#",
+      "#.##.######.#.#",
+      "#....#1#...#..#",
+      "##.#.#2#.#.#.##",
+      "#..#.# #.#...O#",
+      "#.##.......##.#",
+      "#....#.#.#...*#",
+      "#.##.#.#.#.##.#",
+      "#*.#...#S..#..#",
+      "#.##.#####.#.##",
+      "#O...#...#.#..#",
+      "#.##...#...#.O#",
+      "#..*.#.*.#...b#",
+      "###############",
+    ],
+    penExit: { col: 6, row: 6 },
+    penDoor: { col: 6, row: 5 },
+  },
+  {
+    name: "Garden", // cat box low on the left, door facing right
+    map: [
+      "###############",
+      "#*...##*....O.#",
+      "#.##.#..##.#..#",
+      "#.#....#....#.#",
+      "#...##.#.##...#",
+      "##.#...a.#..#.#",
+      "#O.#.###.#.##.#",
+      "#..#...S...#..#",
+      "#.###.#.#.##.##",
+      "#..*#.#.#....*#",
+      "####..#...##..#",
+      "#12 .####.#..##",
+      "####.##.b.#...#",
+      "#O....#....*.O#",
+      "###############",
+    ],
+    penExit: { col: 4, row: 11 },
+    penDoor: { col: 3, row: 11 },
+  },
+  {
+    name: "Attic", // cat box at the bottom, door facing up
+    map: [
+      "###############",
+      "#O.....*....#O#",
+      "#.##....##.#..#",
+      "#.#...#....#.##",
+      "#...#.#.##...a#",
+      "##.##...#..##.#",
+      "#....##.#.#..*#",
+      "#*##..S...#.#.#",
+      "#..#.###.##.#.#",
+      "#b.#*..#......#",
+      "#.##.#...#.##.#",
+      "#O...## ##...*#",
+      "#.##.##2##.##.#",
+      "#....##1##..O.#",
+      "###############",
+    ],
+    penExit: { col: 7, row: 10 },
+    penDoor: { col: 7, row: 11 },
+  },
+  {
+    name: "Shed", // cat box on the right, door facing up
+    map: [
+      "###############",
+      "#.....#*....O.#",
+      "#.#.#...##.#..#",
+      "#.#.#.#....#.##",
+      "#O..#.#.##...b#",
+      "##.##.#...#...#",
+      "#..*..##### #.#",
+      "#.#.#.S..##2#.#",
+      "#.#a#.##.##1#.#",
+      "#...#..*.####.#",
+      "#.##..#....##.#",
+      "#.#..##.##.##.#",
+      "#O..#...*#....#",
+      "#..*..#....#O.#",
+      "###############",
+    ],
+    penExit: { col: 11, row: 5 },
+    penDoor: { col: 11, row: 6 },
+  },
 ];
+let levelIndex = 0; // which LEVELS entry is loaded (picked at random)
+
+// A random map that is not the current one, so "New map" always changes the layout.
+function pickRandomLevel() {
+  const others = LEVELS.map((_, i) => i).filter((i) => i !== levelIndex);
+  return others[Math.floor(Math.random() * others.length)];
+}
 
 // ---------------------------------------------------------------------
 //  Game state
@@ -106,6 +212,8 @@ const MAZE_MAP = [
 let grid = []; // grid[row][col] = one maze character
 let mouseStart = null; // { col, row }
 let catStarts = []; // [{ col, row }, { col, row }]
+let penExit = null; // current map's tile outside the cat box door
+let penDoor = null; // current map's door gap
 let score = 0;
 let mouse = null; // created by resetMouse()
 let cats = []; // created by resetCats()
@@ -129,14 +237,17 @@ let bestScore = 0;
 let bestScoreSaved = true; // false if the browser won't let us save
 let newBestThisGame = false;
 
-// Read MAZE_MAP into `grid`, remember start spots, and blank them out.
+// Read the current level's map into `grid`, remember start spots, and blank them out.
 function loadMaze() {
+  const level = LEVELS[levelIndex];
   grid = [];
   catStarts = [];
   crumbsLeft = 0;
   holes = {};
+  penExit = level.penExit;
+  penDoor = level.penDoor;
   for (let row = 0; row < ROWS; row++) {
-    const line = MAZE_MAP[row];
+    const line = level.map[row];
     if (line.length !== COLS) {
       console.warn(
         `Maze row ${row} has ${line.length} chars (expected ${COLS})`,
@@ -434,7 +545,7 @@ function catCanMove(cat, dirName) {
   if (!canMove(cat.col, cat.row, dirName)) return false;
   const nextCol = cat.col + DIRS[dirName].dx;
   const nextRow = cat.row + DIRS[dirName].dy;
-  const intoDoor = nextCol === PEN_DOOR.col && nextRow === PEN_DOOR.row;
+  const intoDoor = nextCol === penDoor.col && nextRow === penDoor.row;
   return cat.leavingPen || !intoDoor;
 }
 
@@ -458,7 +569,7 @@ function chooseCatDir(cat) {
   // Otherwise pick the exit whose next tile is closest to the target.
   // A scared cat (already out of the box) does the opposite: farthest
   // from the mouse. Flipping the sign of distance turns "closest" into "farthest".
-  const target = cat.leavingPen ? PEN_EXIT : mouse;
+  const target = cat.leavingPen ? penExit : mouse;
   const flee = cat.scared && !cat.leavingPen;
   let best = options[0];
   let bestRank = Infinity;
@@ -489,7 +600,7 @@ function updateCat(cat) {
   while (step > 0) {
     const atCenter = cat.x === centerX(cat.col) && cat.y === centerY(cat.row);
     if (atCenter) {
-      if (cat.col === PEN_EXIT.col && cat.row === PEN_EXIT.row)
+      if (cat.col === penExit.col && cat.row === penExit.row)
         cat.leavingPen = false;
       cat.dir = chooseCatDir(cat);
       if (!cat.dir) break; // boxed in on all sides (shouldn't happen)
@@ -591,8 +702,10 @@ function startHurtFlash(ticks) {
   hurtFlashLength = ticks;
 }
 
-// Full reset, then show the start screen. Used on page load and by "Play again".
-function restartGame() {
+// Full reset, then show the start screen. Used on page load and "New map"
+// (newMap: true picks a different random map) and "Play again" (same map).
+function restartGame({ newMap = false } = {}) {
+  if (newMap) levelIndex = pickRandomLevel();
   loadMaze();
   score = 0;
   lives = START_LIVES;
@@ -619,6 +732,7 @@ const overlayTitleEl = document.getElementById("overlay-title");
 const overlayTextEl = document.getElementById("overlay-text");
 const overlayHintEl = document.getElementById("overlay-hint");
 const playAgainBtn = document.getElementById("play-again");
+const newMapBtn = document.getElementById("new-map");
 const introEl = document.getElementById("intro");
 
 // Start-screen tip icons reuse the real sprites, so they always match the maze.
@@ -661,11 +775,13 @@ function setPhase(phase) {
   if (isReady) {
     overlayTitleEl.textContent = "TONIGHT'S HEIST"; // page title above already says "Crumb Run"
     playAgainBtn.classList.add("hidden");
+    newMapBtn.classList.add("hidden");
   } else if (phase === "paused") {
     overlayTitleEl.textContent = "Paused";
     overlayTextEl.textContent = "Take a breath. The cats are waiting.";
     overlayHintEl.textContent = "Press P to continue";
     playAgainBtn.classList.add("hidden");
+    newMapBtn.classList.add("hidden");
   } else {
     overlayTitleEl.textContent = phase === "won" ? "You win!" : "Game over";
     overlayTextEl.textContent =
@@ -673,14 +789,19 @@ function setPhase(phase) {
       score +
       (maxComboThisRun > 1 ? "\nBest Rush: x" + maxComboThisRun : "") + // skip if never above x1
       (newBestThisGame ? "\nNew best score!" : "");
-    overlayHintEl.textContent = "or press R / Enter / Space";
+    overlayHintEl.textContent = "R / Enter / Space: same map · N: new map";
     playAgainBtn.classList.remove("hidden");
+    newMapBtn.classList.remove("hidden");
   }
 }
 
 playAgainBtn.addEventListener("click", () => {
   playAgainBtn.blur(); // so a later key press doesn't "click" it again
-  restartGame();
+  restartGame({ newMap: false });
+});
+newMapBtn.addEventListener("click", () => {
+  newMapBtn.blur();
+  restartGame({ newMap: true });
 });
 
 // ---------------------------------------------------------------------
@@ -940,7 +1061,8 @@ const KEY_TO_DIR = {
 
 // Keys that should NOT count as "any key" on the start screen.
 const IGNORED_KEYS = ["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab"];
-const PLAY_AGAIN_KEYS = ["r", "R", "Enter", " "];
+const PLAY_AGAIN_KEYS = ["r", "R", "Enter", " "]; // same map
+const NEW_MAP_KEYS = ["n", "N"];
 const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "];
 
 window.addEventListener("keydown", (event) => {
@@ -977,26 +1099,11 @@ window.addEventListener("keydown", (event) => {
   if (gamePhase === "won" || gamePhase === "lost") {
     if (PLAY_AGAIN_KEYS.includes(event.key)) {
       event.preventDefault();
-      restartGame(); // back to the start screen
+      restartGame({ newMap: false }); // back to the start screen, same map
+    } else if (NEW_MAP_KEYS.includes(event.key)) {
+      event.preventDefault();
+      restartGame({ newMap: true }); // start screen of a different random map
     }
-    return;
-  }
-
-  // Cheat (testing only): eat every crumb at once -> win screen next tick.
-  if (CHEATS_ON && (event.key === "c" || event.key === "C")) {
-    for (let row = 0; row < ROWS; row++) {
-      for (let col = 0; col < COLS; col++) {
-        const ch = grid[row][col];
-        if (ch === "." || ch === "*") {
-          // not eatAt(): 100+ beeps at once would be LOUD. Flat 10 per
-          // crumb, flat 50 per gold: the cheat does not simulate Cheese Rush.
-          grid[row][col] = " ";
-          score += ch === "*" ? GOLD_CRUMB_POINTS : CRUMB_POINTS;
-          crumbsLeft--;
-        }
-      }
-    }
-    updateHud();
     return;
   }
 
@@ -1166,5 +1273,6 @@ function loop(now) {
 // ---------------------------------------------------------------------
 //  Start
 // ---------------------------------------------------------------------
+levelIndex = Math.floor(Math.random() * LEVELS.length); // surprise map on page load
 restartGame(); // load maze, reset everything, show start screen
 requestAnimationFrame(loop);

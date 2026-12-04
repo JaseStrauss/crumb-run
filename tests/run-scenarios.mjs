@@ -118,12 +118,19 @@ game(`function put(o, col, row) { o.col = col; o.row = row; o.x = centerX(col); 
 const overlayShown = () => !elements.overlay.classes.has("hidden");
 
 // ---- Scenarios -------------------------------------------------------
-// Crumbs + gold crumbs in MAZE_MAP (the win count).
-const TOTAL_CRUMBS = game("MAZE_MAP.join('').split('').filter((ch) => ch === '.' || ch === '*').length");
+// Crumbs + gold crumbs on the first map (the win count). Every scenario
+// below until "Levels" runs on LEVELS[0] (Pantry), with its fixed coords.
+const TOTAL_CRUMBS = game("LEVELS[0].map.join('').split('').filter((ch) => ch === '.' || ch === '*').length");
 check(TOTAL_CRUMBS === 100, "maze has 100 crumbs + gold crumbs");
-check(game("CHEATS_ON") === false, "CHEATS_ON is false (share build)");
 
 check(game("gamePhase") === "ready" && overlayShown(), "boots to start screen");
+check(game("Number.isInteger(levelIndex) && levelIndex >= 0 && levelIndex < LEVELS.length && crumbsLeft === 100"),
+  "boots on a random map from LEVELS");
+check(!("intro-map" in elements) && !elements.intro.textContent.includes("Map"),
+  "start screen does not say which map it is");
+check(elements["play-again"].classes.has("hidden") && elements["new-map"].classes.has("hidden"),
+  "start screen hides Play again and New map");
+game("levelIndex = 0; restartGame();"); // pin Pantry: the scenarios below use its coords
 check(elements.best.textContent === 50, "best score loaded from storage into HUD");
 check(game("cats[0].catKind") === "catA" && game("cats[1].catKind") === "catB" &&
   game("['catA1','catA2','catB1','catB2'].every((n) => SPRITE_IMAGES[n])"),
@@ -422,6 +429,90 @@ game("score = 0; floatTexts = []; eatAt(6, 5); grid[5][5] = '*'; eatAt(5, 5);");
 check(game("score === 110 && comboMultiplier === 2")
   && game("floatTexts.map((ft) => ft.text).join()") === "+10,+100 x2",
   "gold crumb in a rush: x2 gives +100");
+
+// ---- Levels -----------------------------------------------------------
+check(game("LEVELS.length") === 5, "five maps");
+for (let i = 0; i < 5; i++) {
+  game(`levelIndex = ${i}; restartGame();`);
+  const name = game("LEVELS[levelIndex].name");
+  check(game(`(() => {
+    const L = LEVELS[levelIndex];
+    const all = L.map.join("");
+    const count = (ch) => all.split(ch).length - 1;
+    return L.map.length === ROWS && L.map.every((r) => r.length === COLS)
+      && count(".") + count("*") === 100 && count("*") === 5 && count("O") === 4
+      && crumbsLeft === 100 && holes.a && holes.b && Object.keys(holes).length === 2
+      && catStarts.length === 2 && mouseStart
+      && !isWall(penDoor.col, penDoor.row) && !isWall(penExit.col, penExit.row)
+      && Math.abs(penDoor.col - penExit.col) + Math.abs(penDoor.row - penExit.row) === 1;
+  })()`), `${name}: 15x15, 100 crumbs (5 gold), 4 cheese, hole pair, open pen door/exit`);
+
+  // Flood fill from the mouse start (holes link to their partner): every crumb reachable.
+  check(game(`(() => {
+    const seen = new Set(), todo = [[mouseStart.col, mouseStart.row]];
+    while (todo.length) {
+      const [c, r] = todo.pop(), k = c + "," + r;
+      if (seen.has(k) || isWall(c, r)) continue;
+      seen.add(k);
+      for (const d of Object.values(DIRS)) todo.push([c + d.dx, r + d.dy]);
+      const partner = holes[HOLE_PARTNER[grid[r][c]]];
+      if (partner) todo.push([partner.col, partner.row]);
+    }
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
+      if ((grid[r][c] === "." || grid[r][c] === "*") && !seen.has(c + "," + r)) return false;
+    return true;
+  })()`), `${name}: every crumb reachable from the mouse start`);
+
+  check(game(`(() => {
+    const exit = holes.b;
+    put(mouse, holes.a.col, holes.a.row); holeGraceTicks = 0;
+    tryTeleportHole();
+    return mouse.col === exit.col && mouse.row === exit.row;
+  })()`), `${name}: hole a leads to hole b`);
+
+  // Cats walk out through the door and start chasing (mouse parked far away).
+  check(game(`(() => {
+    setPhase("playing");
+    for (let t = 0; t < 600 && cats.some((c) => c.leavingPen); t++) updateCats();
+    const ok = cats.every((c) => !c.leavingPen);
+    setPhase("ready");
+    return ok;
+  })()`), `${name}: both cats leave the box`);
+}
+
+// Play again keeps the map; New map (button or N) picks a different random one.
+// Math.random is forced here so the "random" pick is predictable.
+const realRandom = Math.random;
+const forceRandom = (v) => { Math.random = () => v; };
+game("levelIndex = 2; restartGame(); setPhase('lost');");
+check(!elements["play-again"].classes.has("hidden") && !elements["new-map"].classes.has("hidden")
+  && elements["overlay-hint"].textContent.includes("N: new map"), "end screen shows both buttons and the N hint");
+press("r");
+check(game("levelIndex") === 2 && game("gamePhase") === "ready", "R on end screen: same map");
+game("restartGame({ newMap: false });");
+check(game("levelIndex") === 2, "restartGame({ newMap: false }) keeps the map");
+
+let alwaysDifferent = true;
+for (const v of [0, 0.3, 0.6, 0.999]) {
+  for (let from = 0; from < 5; from++) {
+    forceRandom(v);
+    game(`levelIndex = ${from}; restartGame({ newMap: true });`);
+    if (game("levelIndex") === from || game("crumbsLeft") !== 100) alwaysDifferent = false;
+  }
+}
+check(alwaysDifferent, "New map never repeats the current map (any random roll)");
+forceRandom(0.999);
+game("levelIndex = 0; restartGame(); setPhase('won');");
+press("n");
+check(game("levelIndex") === 4 && game("gamePhase") === "ready" && game("grid[4][13]") === "b",
+  "N on end screen: different map loaded, back on the start screen");
+game("setPhase('lost');");
+forceRandom(0);
+elements["new-map"].listeners.click();
+check(game("levelIndex") === 0, "New map button picks a different map too");
+Math.random = realRandom;
+press("n");
+check(game("levelIndex") === 0 && game("gamePhase") === "playing", "N on the start screen just starts (no map change)");
 
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) FAILED.`);
 process.exit(failures === 0 ? 0 : 1);
