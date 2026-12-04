@@ -271,7 +271,7 @@ check(game(`
 `), "boxed-in cat gets no direction and stands still (no crash)");
 
 // Mouse holes (a / b pair at (1,7) and (13,7)).
-press("r");
+game("restartGame();"); // fresh game (R only works on end screens)
 press("x"); // start playing
 game("cats.forEach((c) => (c.penTicks = 1e9));"); // park the cats in the box
 check(game("holes.a.col === 1 && holes.a.row === 7 && holes.b.col === 13 && holes.b.row === 7")
@@ -315,6 +315,60 @@ check(game(`(() => {
   }
   return !jumped && cat.col <= 2; // reached the hole side, still on the left
 })()`), "cats walk over holes without teleporting");
+
+// Cheese Rush (crumb combo)
+game("restartGame();"); // fresh game (R only works on end screens)
+press("x"); // start playing; the mouse stands still until steered
+game("cats.forEach((c) => (c.penTicks = 1e9));"); // park the cats
+game("score = 0; floatTexts = []; grid[3][1] = '.'; grid[3][2] = '.'; eatAt(1, 3); eatAt(2, 3);");
+check(game("score") === 30 && game("comboMultiplier") === 2
+  && game("floatTexts.map((ft) => ft.text).join()") === "+10,+20 x2"
+  && elements.rush.textContent === "Rush: x2",
+  "two quick crumbs: x1 then x2, 10 + 20 = 30, popup '+20 x2', HUD 'Rush: x2'");
+
+game("for (let c = 1; c <= 6; c++) { grid[1][c] = '.'; eatAt(c, 1); }");
+check(game("comboMultiplier") === 5, "multiplier caps at x5");
+
+ticks(game("COMBO_WINDOW_TICKS") - 1);
+check(game("comboMultiplier") === 5, "still x5 just before the window ends");
+ticks(1);
+check(game("comboMultiplier") === 1 && elements.rush.textContent === "", "window runs out: back to x1, HUD hidden");
+
+game("score = 0; grid[3][3] = '.'; grid[3][4] = '.'; eatAt(3, 3);");
+ticks(game("COMBO_WINDOW_TICKS") + 1);
+game("eatAt(4, 3);");
+check(game("score") === 20 && game("comboMultiplier") === 1, "slow crumbs stay at x1 (10 + 10)");
+
+game("grid[3][5] = '.'; eatAt(5, 3); startScared(); put(mouse, 2, 7); mouse.dir = 'left'; holeGraceTicks = 0;");
+game("put(mouse, 1, 7); tryTeleportHole(); put(mouse, 7, 10); mouse.dir = null; mouse.nextDir = null;");
+check(game("comboMultiplier") === 2, "big cheese and hole jump do not change the combo");
+const comboTicksBefore = game("comboTicks");
+press("p");
+ticks(300);
+press("p");
+check(game("comboTicks") === comboTicksBefore && game("comboMultiplier") === 2, "pause freezes the combo window");
+
+game("loseLife();");
+check(game("comboMultiplier") === 1 && game("comboTicks") === 0, "losing a life resets the combo");
+
+game("grid[3][6] = '.'; grid[3][7] = '.'; eatAt(6, 3); eatAt(7, 3);");
+press("p");
+check(elements.rush.textContent === "Rush: x2", "rush still shown while paused");
+press("p");
+game("restartGame();");
+check(game("comboMultiplier") === 1 && game("comboTicks") === 0 && elements.rush.textContent === "",
+  "play again resets the combo");
+
+press("x");
+game("cats.forEach((c) => (c.penTicks = 1e9)); score = 0; put(mouse, 1, 11); mouse.dir = 'right'; mouse.nextDir = 'right';");
+ticks(60); // about 4 tiles of real walking along a row full of crumbs
+check(game("comboMultiplier") >= 4 && game("score") === game("[1,2,3,4,5].slice(0, comboMultiplier).reduce((s, m) => s + 10 * m, 0)"),
+  "walking a crumb row builds the rush (10, 20, 30, 40...)");
+
+game("mouse.nextDir = 'left';"); // turn back over the 4 tiles we just emptied
+ticks(70);
+check(game("comboMultiplier") === 1 && game("mouse.col") === 1,
+  "backtracking over 4 empty tiles (~1 s) breaks the rush");
 
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) FAILED.`);
 process.exit(failures === 0 ? 0 : 1);
