@@ -53,6 +53,12 @@ const FLOAT_TEXT_MAX = 20; // never keep more than this many
 // High score, saved in the browser (localStorage = a tiny notebook the
 // browser keeps for this page, so it survives a refresh)
 const BEST_SCORE_KEY = "crumbRunBest";
+
+// Mouse holes: "paired tiles". Step onto one hole and you pop out of its
+// partner. Each letter's partner:
+const HOLE_PARTNER = { a: "b", b: "a", c: "d", d: "c", e: "f", f: "e" };
+const HOLE_GRACE_TICKS = 24; // ~0.4 s after a jump: no second jump
+const HOLE_INVINCIBLE_TICKS = 24; // ~0.4 s: cats can't hurt you right after a jump
 const BLINK_TICKS = 6; // mouse blink speed when invincible
 const FLASH_TICKS = 9; // scared cat flash (~150 ms)
 
@@ -61,6 +67,7 @@ const FLASH_TICKS = 9; // scared cat flash (~150 ms)
 // ---------------------------------------------------------------------
 //  #  wall          .  crumb        O  big cheese
 //  (space) empty    S  mouse start  1 / 2  cat starts
+//  a / b  mouse hole pair (also c / d, e / f for more pairs)
 const MAZE_MAP = [
   "###############",
   "#O...........O#",
@@ -69,7 +76,7 @@ const MAZE_MAP = [
   "#.##.## ##.##.#",
   "#....#   #....#",
   "##.#.#1 2#.#.##",
-  "#....#####....#",
+  "#a...#####...b#",
   "#.##.......##.#",
   "#....#.#.#....#",
   "#.##.#.S.#.##.#",
@@ -97,6 +104,8 @@ let invincibleTicks = 0; // >0: cats can't hurt the mouse (it blinks)
 let scaredTicks = 0; // >0: big cheese power is active
 
 let floatTexts = []; // [{ x, y, text, ticks, color }]
+let holes = {}; // hole letter -> { col, row }, e.g. holes.a = { col: 1, row: 7 }
+let holeGraceTicks = 0; // >0: just used a hole, can't use another yet
 let bestScore = 0;
 let bestScoreSaved = true; // false if the browser won't let us save
 let newBestThisGame = false;
@@ -106,6 +115,7 @@ function loadMaze() {
   grid = [];
   catStarts = [];
   crumbsLeft = 0;
+  holes = {};
   for (let row = 0; row < ROWS; row++) {
     const line = MAZE_MAP[row];
     if (line.length !== COLS) {
@@ -122,11 +132,20 @@ function loadMaze() {
       } else if (ch === "1" || ch === "2") {
         catStarts[Number(ch) - 1] = { col, row };
         ch = " ";
+      } else if (HOLE_PARTNER[ch]) {
+        // Mouse hole: stays in the grid as its letter (it's floor, not wall).
+        if (holes[ch]) console.warn(`Maze has more than one "${ch}" hole`);
+        holes[ch] = { col, row };
       }
       if (ch === ".") crumbsLeft++;
       cells.push(ch);
     }
     grid.push(cells);
+  }
+  for (const letter in holes) {
+    if (!holes[HOLE_PARTNER[letter]]) {
+      console.warn(`Hole "${letter}" has no partner "${HOLE_PARTNER[letter]}"`);
+    }
   }
 }
 
@@ -292,6 +311,9 @@ function updateMouse() {
       mouse.col += d.dx;
       mouse.row += d.dy;
       step -= remaining;
+      // Only ARRIVING on a hole jumps you, so standing on one (or popping
+      // out of one) never sends you back.
+      tryTeleportHole();
     } else {
       mouse.x += d.dx * step;
       mouse.y += d.dy * step;
@@ -302,6 +324,26 @@ function updateMouse() {
   if (mouse.dir === "left") mouse.facingLeft = true;
   if (mouse.dir === "right") mouse.facingLeft = false;
   if (mouse.moving) mouse.walkTicks++;
+}
+
+// If the mouse is on a hole, pop it out at the partner hole (same direction).
+// Grace rule: after a jump, no new jump for HOLE_GRACE_TICKS, so you can
+// never bounce a -> b -> a in one go.
+function tryTeleportHole() {
+  const partnerLetter = HOLE_PARTNER[grid[mouse.row][mouse.col]];
+  if (!partnerLetter || holeGraceTicks > 0) return;
+  const exit = holes[partnerLetter];
+  if (!exit) return; // hole without a partner: just floor
+
+  mouse.col = exit.col;
+  mouse.row = exit.row;
+  mouse.x = centerX(exit.col);
+  mouse.y = centerY(exit.row);
+  holeGraceTicks = HOLE_GRACE_TICKS;
+  // A cat could be waiting at the exit; a tiny safe moment keeps it fair.
+  invincibleTicks = Math.max(invincibleTicks, HOLE_INVINCIBLE_TICKS);
+  soundWhoosh();
+  addFloatText(mouse.x, mouse.y - 6, "WHOOSH", "#d6e4ff");
 }
 
 // ---------------------------------------------------------------------
@@ -444,6 +486,7 @@ function updateCats() {
 // ---------------------------------------------------------------------
 function updateTimers() {
   if (invincibleTicks > 0) invincibleTicks--;
+  if (holeGraceTicks > 0) holeGraceTicks--;
   if (scaredTicks > 0) {
     scaredTicks--;
     if (scaredTicks === 0) cats.forEach((cat) => (cat.scared = false));
@@ -501,6 +544,7 @@ function restartGame() {
   invincibleTicks = 0;
   scaredTicks = 0;
   floatTexts = [];
+  holeGraceTicks = 0;
   newBestThisGame = false;
   loadBestScore(); // keeps the best; just re-reads it
   resetMouse();
@@ -545,6 +589,7 @@ function setPhase(phase) {
     overlayTextEl.textContent =
       "Eat every crumb. Dodge the cats!\n" +
       "Big cheese makes cats scared - catch them for 200.\n" +
+      "Dark holes warp you to the paired hole.\n" +
       "Move: arrow keys or WASD\n" +
       "Pause: P   Mute: M";
     overlayHintEl.textContent = "Press any key to start";
@@ -701,6 +746,10 @@ function stopGameplayMusic() {
 // ---------------------------------------------------------------------
 //  Sound effects
 // ---------------------------------------------------------------------
+function soundWhoosh() {
+  // Quick slide down then up: "fwoop"
+  playTune([[900, 40], [600, 40], [400, 40], [700, 40], [1100, 60]], "sine", 0.08);
+}
 function soundStartJingle() {
   playTune([[523, 110], [659, 110], [784, 110], [1047, 220], [784, 110], [1047, 240]], "square", 0.04);
   playTune([[131, 330], [196, 330], [262, 240]], "triangle", 0.07); // bass under it
@@ -914,6 +963,7 @@ function drawMaze() {
       if (ch === "#") drawSprite(ctx, "wall", x, y);
       else if (ch === ".") drawSprite(ctx, "crumb", x, y);
       else if (ch === "O") drawSprite(ctx, "bigCheese", x, y);
+      else if (HOLE_PARTNER[ch]) drawSprite(ctx, "mouseHole", x, y);
     }
   }
 }

@@ -19,6 +19,8 @@ const PALETTE = {
   S: "#3a6cff", // scared cat blue
   s: "#d6e4ff", // scared cat light
   o: "#c4561a", // dark orange (tabby stripes)
+  r: "#8b5a2b", // mouse hole rim (wood brown)
+  h: "#000000", // mouse hole inside (pure black)
 };
 
 const SPRITES = {
@@ -138,6 +140,22 @@ const SPRITES = {
     ".....yy.....",
     "............",
     "............",
+    "............",
+    "............",
+  ],
+
+  // Mouse hole (both holes of a pair use the same art)
+  mouseHole: [
+    "............",
+    "............",
+    "...rrrrrr...",
+    "..rrhhhhrr..",
+    ".rrhhhhhhrr.",
+    ".rhhhhhhhhr.",
+    ".rhhhhhhhhr.",
+    ".rrhhhhhhrr.",
+    "..rrhhhhrr..",
+    "...rrrrrr...",
     "............",
     "............",
   ],

@@ -206,7 +206,7 @@ check(game("bestScore") === 210 && sandbox.localStorage.store.get("crumbRunBest"
 press("ArrowUp");
 check(game("mouse.nextDir") !== "up", "arrows ignored on end screen");
 press("Enter");
-check(game("gamePhase") === "ready" && game("lives") === 3 && game("score") === 0 && game("crumbsLeft") === 105,
+check(game("gamePhase") === "ready" && game("lives") === 3 && game("score") === 0 && game("crumbsLeft") === 103,
   "play again resets everything and shows start screen");
 check(timers.size === 0, "no music on the start screen after play again");
 check(elements.best.textContent === 210 && game("floatTexts.length") === 0,
@@ -269,6 +269,52 @@ check(game(`
   grid[1][2] = saved[0]; grid[2][1] = saved[1];
   result === null && cat.x === centerX(1) && cat.y === centerY(1);
 `), "boxed-in cat gets no direction and stands still (no crash)");
+
+// Mouse holes (a / b pair at (1,7) and (13,7)).
+press("r");
+press("x"); // start playing
+game("cats.forEach((c) => (c.penTicks = 1e9));"); // park the cats in the box
+check(game("holes.a.col === 1 && holes.a.row === 7 && holes.b.col === 13 && holes.b.row === 7")
+  && game("!isWall(1, 7) && !isWall(13, 7) && crumbsLeft === 103"),
+  "hole pair parsed: floor, not wall, not a crumb");
+
+tonesBefore = tones.length;
+game("put(mouse, 2, 7); mouse.dir = 'left'; mouse.nextDir = 'left'; floatTexts = [];");
+game("for (let i = 0; i < 30 && mouse.col < 12; i++) update();");
+check(game("mouse.col === 13 && mouse.row === 7 && holeGraceTicks > 0 && invincibleTicks > 0")
+  && tones.length > tonesBefore && game("floatTexts.some((ft) => ft.text === 'WHOOSH')"),
+  "walking into hole a pops out at b (grace, short safety, whoosh)");
+
+ticks(90);
+check(game("mouse.col === 10 && mouse.row === 7"),
+  "after the jump the mouse keeps going left from b (no bounce back to a)");
+
+game("mouse.nextDir = 'right';");
+ticks(120);
+check(game("mouse.col === 4 && mouse.row === 7 && mouse.dir === 'right'"),
+  "walking right into b pops out at a and keeps going right");
+
+game("put(mouse, 1, 7); mouse.dir = null; mouse.nextDir = null; holeGraceTicks = 0;");
+ticks(120);
+check(game("mouse.col === 1 && mouse.row === 7"), "standing on a hole never teleports");
+
+game("put(mouse, 2, 7); mouse.dir = 'left'; mouse.nextDir = 'left'; holeGraceTicks = 999;");
+ticks(30);
+check(game("mouse.col === 1 && mouse.row === 7"), "during grace a hole does nothing");
+
+check(game(`(() => {
+  const cat = cats[0];
+  cat.penTicks = 0; cat.scared = false; cat.leavingPen = false;
+  put(cat, 2, 7); cat.dir = "left";
+  put(mouse, 1, 8);                    // mouse just below hole a, so the cat heads there
+  let jumped = false, prev = cat.col;
+  for (let i = 0; i < 60; i++) {
+    updateCat(cat);
+    if (Math.abs(cat.col - prev) > 1) jumped = true;
+    prev = cat.col;
+  }
+  return !jumped && cat.col <= 2; // reached the hole side, still on the left
+})()`), "cats walk over holes without teleporting");
 
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) FAILED.`);
 process.exit(failures === 0 ? 0 : 1);
