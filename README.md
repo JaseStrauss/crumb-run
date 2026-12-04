@@ -6,7 +6,7 @@ Plain HTML, CSS and JavaScript. No libraries, no npm, no build step. All art is 
 
 ## How to run
 
-Double-click `index.html` (or open it in any modern browser). That's it. It works from `file://`, no server needed.
+Double-click `index.html` (or open it in any modern browser). That's it. It works from `file://`, no server needed. On narrow windows and phones the game shrinks to fit and the HUD wraps onto two lines (it is keyboard-only, so a phone is just for looking; landscape works best).
 
 ## How to play
 
@@ -18,7 +18,7 @@ Double-click `index.html` (or open it in any modern browser). That's it. It work
 | **Cats** | Two cats: a striped ginger tabby (chases harder) and a round-eared cat with a grey belly (wanders more). Touching one costs a life. You start with 3. Everyone goes back to their start spots and you blink for 2.5 s (safe). |
 | **Big cheese** | One in each corner. Cats turn blue, flash and slow down for 6 s. Touch a blue cat for **+200**. It goes back to the box for 2 s, then comes out again. The HUD shows `Power: Ns` while it lasts. |
 | **Mouse holes** | The two dark holes on the left and right of the middle row are a pair. Walk into one and you pop out of the other, still moving the same way. You blink for a moment (about 0.4 s of safety). Cats walk over holes but can't use them. |
-| **Game over** | At 0 lives. |
+| **Game over** | At 0 lives. Getting caught makes the screen flash red briefly (a bit longer on game over). The win and game-over screens show your **Best Rush** this game (left out if you never got past x1). |
 | **Play again** | Click the button, or press R, Enter or Space. You go back to the start screen. |
 | **Pause** | Press P during play to pause, P again to continue. Does nothing on the start, win or game-over screens. |
 | **Mute** | Press M (any time, even paused) to turn all music and sound effects off or on. |
@@ -63,7 +63,7 @@ The maze is `MAZE_MAP` near the top of `game.js` (15 x 15): `#` wall, `.` crumb,
 node tests/run-scenarios.mjs
 ```
 
-This loads the real `sprites.js` and `game.js` with a fake page and checks: start screen and key handling, Cheese Rush (multiplier, cap, window, resets), music start/stop and mute, pause, score popups, power countdown, high score saving (and blocked storage), mouse holes (both directions, no bounce, grace, cats don't teleport), crumb scoring, lives and invincibility, eating scared cats, game over, play again reset, the win vs. collision order, a boxed-in cat not crashing, and `CHEATS_ON` being `false`. Exit code 0 means everything passed.
+This loads the real `sprites.js` and `game.js` with a fake page and checks: start screen and key handling, hit flash and Best Rush on end screens, Cheese Rush (multiplier, cap, window, resets), music start/stop and mute, pause, score popups, power countdown, high score saving (and blocked storage), mouse holes (both directions, no bounce, grace, cats don't teleport), crumb scoring, lives and invincibility, eating scared cats, game over, play again reset, the win vs. collision order, a boxed-in cat not crashing, and `CHEATS_ON` being `false`. Exit code 0 means everything passed.
 
 **Manual (in a browser):**
 
